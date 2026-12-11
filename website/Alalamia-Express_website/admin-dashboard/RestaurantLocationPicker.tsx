@@ -19,6 +19,8 @@ export function RestaurantLocationPicker(props:Props){
  const [paste,setPaste]=useState('')
  const [pairError,setPairError]=useState(false)
  const [resolving,setResolving]=useState(false)
+ const [locating,setLocating]=useState(false)
+ const [gpsError,setGpsError]=useState('')
 
  // Live as-you-type autocomplete (Google Maps style!) via Photon + Nominatim fallback
  useEffect(()=>{
@@ -112,7 +114,37 @@ export function RestaurantLocationPicker(props:Props){
   if(valid){setPaste('');void choose(valid,false)}
  }
 
+ function useMyLocation(){
+  if(disabled||locating)return
+  if(!navigator.geolocation){
+   setGpsError(t('Your browser does not support GPS location.','المتصفح لا يدعم تحديد الموقع بالـ GPS.'))
+   return
+  }
+  setLocating(true);setGpsError('')
+  navigator.geolocation.getCurrentPosition(
+   pos=>{
+    setLocating(false)
+    const pt={lat:Number(pos.coords.latitude.toFixed(6)),lng:Number(pos.coords.longitude.toFixed(6))}
+    void choose(pt,false)
+   },
+   err=>{
+    setLocating(false)
+    setGpsError(err.code===1
+     ?t('Location permission denied. Allow GPS access in your browser.','تم رفض صلاحية الموقع. اسمح للمتصفح بالوصول للـ GPS وجرب تاني.')
+     :t('Could not get your GPS location. Make sure GPS is turned on.','تعذر تحديد موقعك الحالي. تأكد إن الـ GPS شغال على الجهاز.'))
+   },
+   {enableHighAccuracy:true,timeout:12000,maximumAge:0}
+  )
+ }
+
  return <section className="restaurant-location stack" aria-label={t('Restaurant location','موقع المطعم')}>
+  <div className="line spread" style={{flexWrap:'wrap',gap:8}}>
+   <button type="button" className="btn primary" disabled={disabled||locating} onClick={useMyLocation}>
+    📍 {locating?t('Detecting your GPS location…','جاري تحديد موقعك الحالي…'):t('Use my current GPS location','تحديد موقعي الحالي (GPS)')}
+   </button>
+   <span className="small muted">{t('Ideal when standing at an unmapped restaurant','مثالي لو واقف عند مطعم غير مسجل على الخريطة')}</span>
+  </div>
+  {gpsError&&<p className="error" role="alert">{gpsError}</p>}
   <div className="osm-search-wrap stack restaurant-search">
    <label>{t('Search place, street, or city (live suggestions)','ابحث عن مكان أو شارع أو مدينة (اقتراحات فورية)')}
     <input disabled={disabled} value={query} placeholder={t('Type e.g. Desouk, Nasr City, Tahrir St…','اكتب مثلاً: دسوق، شارع الجيش، كفر الشيخ، مدينة نصر…')} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&results[0]){e.preventDefault();selectResult(results[0])}}}/>

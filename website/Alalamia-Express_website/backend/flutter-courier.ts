@@ -87,7 +87,7 @@ function mapOrder(state:FlutterStore,order:Order,deps:FlutterBridgeDeps,includeC
    id:rest.id,
    name:rest.name,
    address:rest.formattedAddress,
-   phone:'',
+   phone:rest.phone??'',
    lat:rest.position.lat,
    lng:rest.position.lng
   }:{id:order.restaurantId,name:order.restaurantId,address:'',phone:'',lat:30.0444,lng:31.2357},

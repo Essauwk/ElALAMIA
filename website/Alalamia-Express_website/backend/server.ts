@@ -240,6 +240,7 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
    const formattedAddress=str(d,'formattedAddress')
    if(formattedAddress.length>300)throw Error('Address must be 300 characters or fewer')
    const previous=s.restaurants.find(shop=>shop.id===base.id)
+   const phone=typeof d.phone==='string'?d.phone.trim()||undefined:previous?.phone
    let logo=previous?.logo
    if(typeof d.logo==='string'){
     const trimmed=d.logo.trim()
@@ -247,7 +248,7 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
     else if(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)&&trimmed.length<=400_000)logo=trimmed
     else throw Error('Invalid restaurant logo image')
    }
-   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(logo?{logo}:{})})
+   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(logo?{logo}:{})})
    s.codes[base.id]??=randomUUID()
   }
  }else if(r==='zones'){

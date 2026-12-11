@@ -52,6 +52,7 @@ export function TrackingMap(props:Props){
  latest.current=props
  const [map,setMap]=useState<L.Map>()
  const [satellite,setSatellite]=useState(false)
+ const [locating,setLocating]=useState(false)
  const [searchQuery,setSearchQuery]=useState('')
  const [suggestions,setSuggestions]=useState<{name:string;sub:string;lat:number;lng:number}[]>([])
  const tileLayer=useRef<L.TileLayer>(undefined)
@@ -235,6 +236,23 @@ export function TrackingMap(props:Props){
   }
  }
 
+ function locateMe(){
+  if(!map||locating||!navigator.geolocation)return
+  setLocating(true)
+  navigator.geolocation.getCurrentPosition(
+   pos=>{
+    setLocating(false)
+    const pt={lat:Number(pos.coords.latitude.toFixed(6)),lng:Number(pos.coords.longitude.toFixed(6))}
+    map.setView([pt.lat,pt.lng],17)
+    if(latest.current.picker){
+     latest.current.picker.onPick(pt,false)
+    }
+   },
+   ()=>setLocating(false),
+   {enableHighAccuracy:true,timeout:12000,maximumAge:0}
+  )
+ }
+
  return <div className="map-shell" dir="ltr">
   {editing&&<div className="osm-search-wrap" dir="auto">
    <form className="osm-jump-bar line" onSubmit={jumpToPlace}>
@@ -248,7 +266,10 @@ export function TrackingMap(props:Props){
   </div>}
   <div className="map-stage">
    <div className={'google-map-host'+(editing||picking?' drawing':'')} ref={host} role="region" aria-label={label}/>
-   <button type="button" className="btn map-layer-btn" onClick={()=>setSatellite(v=>!v)}>{satellite?'خريطة الشوارع':'قمر صناعي'}</button>
+   <div style={{position:'absolute',top:10,right:10,zIndex:500,display:'flex',gap:6}}>
+    <button type="button" className="btn" style={{background:'#fff',boxShadow:'0 2px 8px rgba(0,0,0,.18)',padding:'6px 10px',fontSize:'.8rem'}} disabled={locating} onClick={locateMe}>{locating?'جاري التحديد…':'📍 موقعي'}</button>
+    <button type="button" className="btn" style={{background:'#fff',boxShadow:'0 2px 8px rgba(0,0,0,.18)',padding:'6px 10px',fontSize:'.8rem'}} onClick={()=>setSatellite(v=>!v)}>{satellite?'خريطة الشوارع':'قمر صناعي'}</button>
+   </div>
   </div>
  </div>
 }
