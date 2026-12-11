@@ -126,7 +126,7 @@ export type SmartReceiptDraft={
 function cleanLineVal(line:string,re:RegExp){
  const m=re.exec(line)
  if(!m)return ''
- return m[1].replace(/^[\s:：\-–—.=]+/,'').replace(/[\s:：\-–—]+$/,'').trim()
+ return m[1].replace(/^[\s:：\-–—.=•،]+/,'').replace(/[\s:：\-–—.=]+$/,'').trim()
 }
 
 function lastNumberOnLine(line:string){
@@ -159,7 +159,7 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
 
  let name=corrected?.name??extracted.name.value??extracted.name.raw??''
  if(!name){
-  const nameRe=/(?:اسم\s*العميل|اسم\s*الزبون|العميل|الزبون|الاسم|اسم\s*المستلم|المستلم|customer\s*name|customer|client|recipient|name)\s*[:：\-–—]?\s*(.+)$/i
+  const nameRe=/(?:اسم\s*العميل|سم\s*العميل|اسم\s*الزبون|العميل|الزبون|الاسم|اسم\s*المستلم|المستلم|customer\s*name|customer|client|recipient|name)\s*[:：\-–—.]?\s*(.+)$/i
   for(let i=0;i<lines.length;i++){
    const val=cleanLineVal(lines[i],nameRe)
    if(val&&val.length>=2&&val.length<=80&&/\p{L}/u.test(val)&&!/(?:01[0125]\d{7}|توصيل|اجمالي|إجمالي|فاتور|total|phone|address)/i.test(val)){
@@ -169,6 +169,7 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
    }
   }
  }
+ name=name.replace(/^[\s:：\-–—.=•،]+/,'').trim()
 
  let address=corrected?.address??extracted.address.value??extracted.address.raw??''
  if(!address){
@@ -223,19 +224,20 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
 
  let reference=corrected?.reference??extracted.reference.value??extracted.reference.raw??''
  if(!reference){
-  const refRe=/(?:رقم\s*الطلب|رقم\s*الفاتورة|رقم\s*الفاتوره|فاتورة|فاتوره|أوردر|اوردر|order\s*(?:no|#|id|ref)?|invoice\s*(?:no|#)?|ref)\s*[:：#\-–—]?\s*([A-Za-z0-9-]{2,20})/i
+  const refRe=/(?:رقم\s*الطلب|رقم\s*الفاتورة|رقم\s*الفاتوره|فاتورة|فاتوره|أوردر|اوردر|طلب|order\s*(?:no|#|id|ref)?|invoice\s*(?:no|#)?|ref)[\s:：#\-–—]+([A-Za-z0-9-]{2,20})/i
   for(let i=0;i<lines.length;i++){
    const m=refRe.exec(lines[i])
    if(m){reference=m[1];usedLines.add(i);break}
   }
  }
 
- const skipMetaRe=/^(?:[-=_*#~.\s]+|(?:تاريخ|التاريخ|الوقت|date|time|كاشير|cashier|فرع|branch|شكراً|شكرا|thank|welcome|أهلاً|اهلا|ضريبة|ضريبه|vat|tax|خصم|discount|نقدي|نقدى|cash|مدفوع|paid|باقي|الباقي|change|هاتف|تليفون|موبايل|phone|tel|mobile|عميل|العميل|عنوان|العنوان|توصيل|دليفري|اجمالي|إجمالي|المجموع|الصافي|المطلوب|total|subtotal|delivery|invoice|receipt|فاتورة|طلب|أوردر).*)$/i
+ const skipMetaRe=/^(?:[-=_*#~.\s]+|(?:المطعم|اسم\s*المطعم|تاريخ|التاريخ|الوقت|date|time|كاشير|cashier|فرع|branch|شكراً|شكرا|thank|welcome|أهلاً|اهلا|ضريبة|ضريبه|vat|tax|خصم|discount|نقدي|نقدى|cash|مدفوع|paid|باقي|الباقي|change|هاتف|تليفون|موبايل|رقم|phone|tel|mobile|عميل|العميل|اسم\s*العميل|عنوان|العنوان|رسوم|توصيل|التوصيل|دليفري|اجمالي|إجمالي|الإجمالي|الاجمالى|المجموع|الصافي|الصافى|صافي|المطلوب|التحصيل|restaurant|customer|order\s*(?:id|no|ref|total|date)|delivery|grand\s*total|net\s*total|total|subtotal|invoice|receipt|فاتورة|طلب|أوردر).*)$/i
  const itemLines:string[]=[]
  for(let i=0;i<lines.length;i++){
   if(usedLines.has(i))continue
   const line=lines[i]
   if(line.length<3||line.length>90)continue
+  if(splitLabel(line))continue
   if(skipMetaRe.test(line))continue
   if(/(?:01[0125]\d{7}|https?:\/\/|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})/i.test(line))continue
   // Keep lines that contain letters AND a number (qty or price), which strongly indicates an order item
