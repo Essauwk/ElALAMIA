@@ -12,14 +12,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _u = TextEditingController();
   final _p = TextEditingController();
-  late final TextEditingController _url;
   bool _hide = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _url = TextEditingController(text: context.read<AppState>().api.baseUrl);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,32 +114,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: Brand.blue,
                       foreground: Colors.white,
                       busy: s.busy,
-                      onPressed: () async {
-                        await s.setBaseUrl(_url.text);
+                      onPressed: () {
                         s.login(_u.text, _p.text);
                       },
                     ),
                   ]),
-                ),
-                const SizedBox(height: 14),
-                Card(
-                  child: ExpansionTile(
-                    shape: const Border(),
-                    leading: const Icon(Icons.dns_outlined, color: Brand.mute, size: 20),
-                    title: const Text('إعدادات السيرفر', style: TextStyle(color: Brand.text, fontWeight: FontWeight.w700, fontSize: 14)),
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    children: [
-                      TextField(
-                        controller: _url,
-                        textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                          labelText: 'عنوان السيرفر',
-                          helperText: 'السيرفر الرسمي: https://elalamia-production.up.railway.app',
-                          helperMaxLines: 2,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ]),
             ),

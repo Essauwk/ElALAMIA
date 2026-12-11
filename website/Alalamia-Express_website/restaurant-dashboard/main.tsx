@@ -222,8 +222,8 @@ function Portal(){
    const image=new Image()
    image.onload=()=>{
     if(version!==fileVersion.current)return
-    // Auto-resize & compress to clean JPEG so large phone photos always upload and OCR quickly
-    const maxDim=1600
+    // Keep crisp lossless PNG for receipts when small enough, else high-quality JPEG so Arabic dots stay razor sharp
+    const maxDim=1800
     let w=image.naturalWidth||image.width,h=image.naturalHeight||image.height
     if(w>maxDim||h>maxDim){
      const scale=maxDim/Math.max(w,h)
@@ -236,9 +236,10 @@ function Portal(){
      ctx.fillStyle='#ffffff'
      ctx.fillRect(0,0,w,h)
      ctx.drawImage(image,0,0,w,h)
-     const compressed=canvas.toDataURL('image/jpeg',0.88)
-     setPreview(compressed)
-     void startScan(compressed,version)
+     let out=canvas.toDataURL('image/png')
+     if(out.length>2_800_000)out=canvas.toDataURL('image/jpeg',0.95)
+     setPreview(out)
+     void startScan(out,version)
     }else{
      setPreview(rawUrl)
      void startScan(rawUrl,version)

@@ -141,7 +141,12 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
  const usedLines=new Set<number>()
 
  let phone=corrected?.phone??extracted.phone.value??(extracted.phone.raw?normalizePhone(extracted.phone.raw)??extracted.phone.raw:'')??''
- if(!phone){
+ let phoneLineIdx=-1
+ if(phone){
+  const localPhone=phone.startsWith('+20')?'0'+phone.slice(3):phone
+  phoneLineIdx=lines.findIndex(l=>l.replace(/[\s().-]+/g,'').includes(localPhone))
+  if(phoneLineIdx>=0)usedLines.add(phoneLineIdx)
+ }else{
   for(let i=0;i<lines.length;i++){
    const line=lines[i]
    if(/(?:مطعم|restaurant|hotline|الخط الساخن|شكاوى|اداره|إدارة)/i.test(line))continue
@@ -150,6 +155,7 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
    if(m){
     const local=m[1].startsWith('0')?m[1]:'0'+m[1]
     phone=local
+    phoneLineIdx=i
     usedLines.add(i)
     break
    }
@@ -159,7 +165,7 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
 
  let name=corrected?.name??extracted.name.value??extracted.name.raw??''
  if(!name){
-  const nameRe=/(?:اسم\s*العميل|سم\s*العميل|اسم\s*الزبون|العميل|الزبون|الاسم|اسم\s*المستلم|المستلم|customer\s*name|customer|client|recipient|name)\s*[:：\-–—.]?\s*(.+)$/i
+  const nameRe=/(?:اسم\s*العميل|سم\s*العميل|اسم\s*الزبون|العميل|عميل|الزبون|الاسم|اسم\s*المستلم|المستلم|customer\s*name|customer|client|recipient|name)\s*[:：\-–—.]?\s*(.+)$/i
   for(let i=0;i<lines.length;i++){
    const val=cleanLineVal(lines[i],nameRe)
    if(val&&val.length>=2&&val.length<=80&&/\p{L}/u.test(val)&&!/(?:01[0125]\d{7}|توصيل|اجمالي|إجمالي|فاتور|total|phone|address)/i.test(val)){
@@ -169,12 +175,26 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
    }
   }
  }
+ // Fallback: if name is still empty, check the line directly above the customer phone line
+ if(!name&&phoneLineIdx>0&&!usedLines.has(phoneLineIdx-1)){
+  const prev=lines[phoneLineIdx-1]
+  if(!/\d{4,}/.test(prev)&&!/(?:مطعم|restaurant|تاريخ|date|فاتور|invoice|هاتف|phone|توصيل|اجمالي|total)/i.test(prev)){
+   const afterColon=prev.includes(':')?prev.split(':').slice(1).join(':').trim():prev.trim()
+   if(afterColon.length>=3&&afterColon.length<=60&&/\p{L}/u.test(afterColon)){
+    name=afterColon
+    usedLines.add(phoneLineIdx-1)
+   }
+  }
+ }
  name=name.replace(/^[\s:：\-–—.=•،]+/,'').trim()
 
  let address=corrected?.address??extracted.address.value??extracted.address.raw??''
- if(!address){
-  const addrLabelRe=/(?:عنوان\s*التوصيل|عنوان\s*العميل|العنوان|عنوان|delivery\s*address|customer\s*address|address)\s*[:：\-–—]?\s*(.+)$/i
-  const addrHintRe=/(?:شارع|ش\/|ش\s|عمارة|عماره|برج|دور|شقة|شقه|بجوار|امام|أمام|خلف|ميدان|منطقة|منطقه|حي\s|مدينة|مدينه|طريق|كوبري|كوبرى|street|st\.|bldg|floor|apt)/i
+ if(address){
+  const addrIdx=lines.findIndex(l=>l.includes(address.slice(0,Math.min(12,address.length))))
+  if(addrIdx>=0)usedLines.add(addrIdx)
+ }else{
+  const addrLabelRe=/(?:عنوان\s*التوصيل|عنوان\s*العميل|العنوان|عنوان|delivery\s*address|customer\s*address|address)\s*[:：\-–—.]?\s*(.+)$/i
+  const addrHintRe=/(?:شارع|ش\/|ش\s|عمارة|عماره|برج|دور|الدور|شقة|شقه|بجوار|امام|أمام|خلف|ميدان|منطقة|منطقه|حي\s|مدينة|مدينه|طريق|كوبري|كوبرى|دسوق|كفر|القاهرة|الجيزة|الاسكندرية|المعادي|نصر|street|st\.|bldg|floor|apt)/i
   const parts:string[]=[]
   for(let i=0;i<lines.length;i++){
    const line=lines[i]
@@ -186,6 +206,13 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
      parts.push(lines[i+1])
      usedLines.add(i+1)
     }
+    break
+   }
+   // Catch garbled "عنوان التوصيل: <address text>" where OCR corrupted "عنوان" but kept "التوصيل:" followed by non-numeric text
+   const garbledAddr=/التوصيل\s*[:：\-–—.]\s*(.+)$/.exec(line)
+   if(garbledAddr&&garbledAddr[1].trim().length>=8&&/\p{L}{3,}/u.test(garbledAddr[1])){
+    parts.push(garbledAddr[1].trim())
+    usedLines.add(i)
     break
    }
   }
@@ -205,7 +232,9 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
  let deliveryFee=corrected?.deliveryFee??extracted.deliveryFee.value??extracted.deliveryFee.raw??''
  if(!deliveryFee){
   for(let i=0;i<lines.length;i++){
-   if(/(?:توصيل|دليفري|دليفرى|شحن|delivery|shipping)/i.test(lines[i])){
+   if(/(?:رسوم\s*التوصيل|التوصيل|توصيل|دليفري|دليفرى|شحن|delivery|shipping)/i.test(lines[i])){
+    // Only treat as delivery fee line if it's NOT the address line (address has long Arabic text)
+    if(usedLines.has(i))continue
     const num=lastNumberOnLine(lines[i])
     if(num){deliveryFee=num;usedLines.add(i);break}
    }
@@ -231,14 +260,14 @@ export function extractSmartDraft(text:string,extracted:ExtractedFields,correcte
   }
  }
 
- const skipMetaRe=/^(?:[-=_*#~.\s]+|(?:المطعم|اسم\s*المطعم|تاريخ|التاريخ|الوقت|date|time|كاشير|cashier|فرع|branch|شكراً|شكرا|thank|welcome|أهلاً|اهلا|ضريبة|ضريبه|vat|tax|خصم|discount|نقدي|نقدى|cash|مدفوع|paid|باقي|الباقي|change|هاتف|تليفون|موبايل|رقم|phone|tel|mobile|عميل|العميل|اسم\s*العميل|عنوان|العنوان|رسوم|توصيل|التوصيل|دليفري|اجمالي|إجمالي|الإجمالي|الاجمالى|المجموع|الصافي|الصافى|صافي|المطلوب|التحصيل|restaurant|customer|order\s*(?:id|no|ref|total|date)|delivery|grand\s*total|net\s*total|total|subtotal|invoice|receipt|فاتورة|طلب|أوردر).*)$/i
+ const anyMetaKeywordRe=/(?:المطعم|اسم\s*المطعم|تاريخ|التاريخ|الوقت|date|time|كاشير|cashier|فرع|branch|شكراً|شكرا|thank|welcome|أهلاً|اهلا|ضريبة|ضريبه|vat|tax|خصم|discount|نقدي|نقدى|cash|مدفوع|paid|باقي|الباقي|change|هاتف|تليفون|موبايل|phone|tel|mobile|عميل|العميل|اسم\s*العميل|عنوان|العنوان|رسوم|توصيل|التوصيل|دليفري|اجمالي|إجمالي|الإجمالي|الاجمالى|المجموع|الصافي|الصافى|صافي|المطلوب|التحصيل|restaurant|customer|order\s*(?:id|no|ref|total|date)|delivery|grand\s*total|net\s*total|total|subtotal|invoice|receipt|فاتورة|رقم\s*الطلب|رقم\s*الفاتور)/i
  const itemLines:string[]=[]
  for(let i=0;i<lines.length;i++){
   if(usedLines.has(i))continue
   const line=lines[i]
   if(line.length<3||line.length>90)continue
   if(splitLabel(line))continue
-  if(skipMetaRe.test(line))continue
+  if(anyMetaKeywordRe.test(line))continue
   if(/(?:01[0125]\d{7}|https?:\/\/|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})/i.test(line))continue
   // Keep lines that contain letters AND a number (qty or price), which strongly indicates an order item
   if(/\p{L}/u.test(line)&&/\d/.test(line)){
