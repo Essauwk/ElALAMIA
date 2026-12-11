@@ -1,0 +1,4816 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Alalamia Express Rider Mobile API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:4170/api"
+    }
+  ],
+  "paths": {
+    "/v1/rider/orders/{orderId}/collect-cash": {
+      "parameters": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Confirm the configured cash collection after customer arrival",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped rider snapshot"
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid cash collection state"
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ]
+      }
+    },
+    "/v1/rider/wallet/ledger": {
+      "get": {
+        "summary": "Read the authenticated rider's financial balances and journal in integer piastres",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Balances and recent journal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "balances": {
+                      "$ref": "#/components/schemas/RiderFinancialBalances"
+                    },
+                    "journal": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FinancialJournal"
+                      }
+                    }
+                  },
+                  "required": [
+                    "balances",
+                    "journal"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/me": {
+      "get": {
+        "operationId": "getRiderProfile",
+        "summary": "Read the authenticated rider profile",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/offers": {
+      "get": {
+        "operationId": "getRiderOffers",
+        "summary": "List unexpired offers for this rider",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Offer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/offers/{offerId}/accept": {
+      "post": {
+        "operationId": "respondRiderOfferaccept",
+        "summary": "accept a live offer belonging to this rider",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/offers/{offerId}/reject": {
+      "post": {
+        "operationId": "respondRiderOfferreject",
+        "summary": "reject a live offer belonging to this rider",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/location": {
+      "put": {
+        "operationId": "updateRiderLocation",
+        "summary": "Update the authenticated rider’s location",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationFix"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid location, stale timestamp, or invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders": {
+      "get": {
+        "operationId": "getRiderOrders",
+        "summary": "List this rider’s active and completed orders",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RiderDelivery"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/pickup": {
+      "post": {
+        "operationId": "riderOrderpickup",
+        "summary": "Record pickup for an assigned delivery",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/delivery": {
+      "post": {
+        "operationId": "riderOrderdelivery",
+        "summary": "Record delivery for an assigned delivery",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/shifts": {
+      "get": {
+        "operationId": "getRiderShifts",
+        "summary": "List this rider’s shifts",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Shift"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "changeRiderShift",
+        "summary": "Start or end this rider’s shift",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "start",
+                      "end"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ]
+      }
+    },
+    "/v1/rider/wallet/transactions": {
+      "get": {
+        "operationId": "getRiderWallet",
+        "summary": "List this rider’s existing wallet transactions",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Entry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/notifications": {
+      "get": {
+        "operationId": "getRiderNotifications",
+        "summary": "List this rider’s existing tracking notifications",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrackingEvent"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/heartbeat": {
+      "post": {
+        "operationId": "riderLocationHeartbeat",
+        "summary": "Refresh rider connection state and report GPS availability",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Heartbeat"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid location, stale timestamp, or invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/tracking": {
+      "get": {
+        "operationId": "getRiderTracking",
+        "summary": "Read the authenticated rider’s current dashboard snapshot",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/live": {
+      "get": {
+        "operationId": "riderTrackingWebSocket",
+        "summary": "Subscribe to rider-scoped presence, offers, delivery progress and notifications. Contact details are excluded.",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Upgraded using the alalamia.v1 WebSocket subprotocol"
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-websocket": {
+          "subprotocol": "alalamia.v1",
+          "serverMessages": [
+            {
+              "$ref": "#/components/schemas/RiderSocketSnapshot"
+            },
+            {
+              "$ref": "#/components/schemas/SocketError"
+            }
+          ],
+          "clientMessages": [
+            {
+              "$ref": "#/components/schemas/RiderSocketMessage"
+            }
+          ]
+        }
+      }
+    },
+    "/v1/rider/presence": {
+      "post": {
+        "operationId": "setRiderPresence",
+        "summary": "Toggle the rider connection state. A recent location is also required for dispatch.",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "online": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "online"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/arrive-restaurant": {
+      "post": {
+        "operationId": "riderOrderarrive-restaurant",
+        "summary": "Record arrive-restaurant for an assigned delivery",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/arrive-customer": {
+      "post": {
+        "operationId": "riderOrderarrive-customer",
+        "summary": "Record arrive-customer for an assigned delivery",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,100}$"
+            },
+            "description": "Reuse only for the same mutation and body within 24 hours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/contact": {
+      "get": {
+        "operationId": "getAssignedDeliveryContact",
+        "summary": "Read minimum retained contact fields for this rider’s picked-up order",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryContact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired, missing, or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid state or expired offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/fail": {
+      "parameters": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "description": "Reuse only for the same mutation and body within 24 hours."
+        }
+      ],
+      "post": {
+        "summary": "Report failure and begin return to restaurant",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/auth/enroll": {
+      "post": {
+        "summary": "Consume a one-time enrollment or recovery code",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "riderId": {
+                    "type": "string"
+                  },
+                  "deviceId": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "enrollmentCode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "riderId",
+                  "deviceId",
+                  "password",
+                  "enrollmentCode"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "refreshToken": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "integer"
+                    },
+                    "refreshExpiresAt": {
+                      "type": "integer"
+                    },
+                    "riderId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresAt",
+                    "refreshExpiresAt",
+                    "riderId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/auth/login": {
+      "post": {
+        "summary": "Sign in or replace a session on this installation",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "riderId": {
+                    "type": "string"
+                  },
+                  "deviceId": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "riderId",
+                  "deviceId",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "refreshToken": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "integer"
+                    },
+                    "refreshExpiresAt": {
+                      "type": "integer"
+                    },
+                    "riderId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresAt",
+                    "refreshExpiresAt",
+                    "riderId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/auth/refresh": {
+      "post": {
+        "summary": "Rotate both tokens",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "refreshToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "refreshToken": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "integer"
+                    },
+                    "refreshExpiresAt": {
+                      "type": "integer"
+                    },
+                    "riderId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresAt",
+                    "refreshExpiresAt",
+                    "riderId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/auth/logout": {
+      "post": {
+        "summary": "Revoke this installation session",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/device": {
+      "put": {
+        "summary": "Register the current installation and provider token",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "enum": [
+                      "android",
+                      "ios"
+                    ]
+                  },
+                  "pushToken": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "platform"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deviceId": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "pushRegistered": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deviceId",
+                    "platform",
+                    "pushRegistered"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/sync": {
+      "get": {
+        "summary": "Recover canonical rider state and server clock",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/RiderTracking"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "serverTime": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "serverTime"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/settlements": {
+      "get": {
+        "summary": "List this rider’s approved or pending settlement and earnings adjustments",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "minor": {
+                        "type": "integer"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "updated": {
+                        "type": "integer"
+                      },
+                      "reference": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "minor",
+                      "status",
+                      "updated",
+                      "reference"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/route": {
+      "parameters": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Estimate pickup, delivery or return route for the active assigned rider",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "straight-line",
+                        "google-routes"
+                      ]
+                    },
+                    "meters": {
+                      "type": "integer"
+                    },
+                    "durationMs": {
+                      "type": "integer"
+                    },
+                    "estimatedAt": {
+                      "type": "integer"
+                    },
+                    "destination": {
+                      "type": "object",
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "lat",
+                        "lng"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "meters",
+                    "durationMs",
+                    "estimatedAt",
+                    "destination"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order or coordinates unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Order changed or fix unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/start-return": {
+      "parameters": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "description": "Reuse only for the same mutation and body within 24 hours."
+        }
+      ],
+      "post": {
+        "summary": "Report failure and begin return to restaurant",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/orders/{orderId}/confirm-return": {
+      "parameters": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "description": "Reuse only for the same mutation and body within 24 hours."
+        }
+      ],
+      "post": {
+        "summary": "Confirm handback near the restaurant",
+        "security": [
+          {
+            "riderToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderTracking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/rider-enrollment/{riderId}": {
+      "parameters": [
+        {
+          "name": "riderId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Issue or recover a rider credential and revoke existing device sessions",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "One-time enrollment code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enrollmentCode": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "enrollmentCode",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account administration required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Active rider unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/mobile-offers": {
+      "get": {
+        "summary": "Protected push worker candidate feed",
+        "security": [
+          {
+            "pushWorkerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "platform": {
+                        "type": "string"
+                      },
+                      "pushToken": {
+                        "type": "string"
+                      },
+                      "offerId": {
+                        "type": "string"
+                      },
+                      "expiresAt": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "platform",
+                      "pushToken",
+                      "offerId",
+                      "expiresAt"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Push worker authorization required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/mobile-offers/ack": {
+      "post": {
+        "summary": "Acknowledge provider acceptance of an unexpired offer push",
+        "security": [
+          {
+            "pushWorkerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "jobId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate or retry limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operations write busy or database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "financeKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Finance-Key",
+        "description": "Separate local finance credential required in addition to admin access."
+      },
+      "localAdmin": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Local-Admin",
+        "description": "Injected by the local admin Vite proxy."
+      },
+      "restaurantCode": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Restaurant-specific access code."
+      },
+      "riderToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Bearer credential resolved server-side to a rider ID. Local integration can use ALALAMIA_RIDER_TOKENS."
+      },
+      "receiptReviewer": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Receipt-Reviewer",
+        "description": "Separate local reviewer credential, required in addition to admin access."
+      },
+      "simulatorGateway": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Simulator-Key",
+        "description": "Development-only. Injected by the loopback simulator Vite proxy; never populated by the browser."
+      },
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Server-configured staff credential. Access requires the relevant backend role. Production staff access uses this scheme."
+      },
+      "pushWorkerBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "Token": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "Restaurant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "formattedAddress": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "positionSource": {
+            "type": "string",
+            "enum": [
+              "selected",
+              "synthetic"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "zone",
+          "position",
+          "formattedAddress",
+          "positionSource"
+        ]
+      },
+      "Rider": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "debtLimit": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "heartbeat": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Unix epoch milliseconds"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "gpsEnabled": {
+            "type": "boolean"
+          },
+          "outsideSince": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Unix epoch milliseconds"
+          },
+          "presence": {
+            "enum": [
+              "online",
+              "offline",
+              "stale"
+            ]
+          },
+          "zoneState": {
+            "enum": [
+              "inside",
+              "outside"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "zone",
+          "active",
+          "available",
+          "debtLimit"
+        ]
+      },
+      "Zone": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "polygon": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coordinate"
+            },
+            "minItems": 3,
+            "maxItems": 100
+          },
+          "positionSource": {
+            "type": "string",
+            "enum": [
+              "selected",
+              "synthetic"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "polygon",
+          "active",
+          "positionSource"
+        ]
+      },
+      "Shift": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "riderId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "end": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "riderId",
+          "start"
+        ]
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "offered",
+              "assigned",
+              "picked_up",
+              "delivered",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "created": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "estimate": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "pickedUp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "delivered": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "actual": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created"
+        ]
+      },
+      "Offer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/RiderPickup"
+          },
+          "distanceMeters": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "expires",
+          "pickup",
+          "distanceMeters"
+        ],
+        "description": "Use the offer ID from the current snapshot. Reoffers can have a new ID for the same order. The expiry is enforced by server time."
+      },
+      "Location": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LocationFix"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "source": {
+                "enum": [
+                  "gps",
+                  "simulation"
+                ]
+              }
+            },
+            "required": [
+              "source"
+            ]
+          }
+        ]
+      },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "wallet",
+              "revenue",
+              "expense"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "riderId": {
+            "type": "string"
+          },
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "note",
+          "at"
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "rejected",
+              "timeout"
+            ]
+          },
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "kind",
+          "at"
+        ]
+      },
+      "Analytics": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "newCustomers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "returningCustomers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "receipts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "review": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ready": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "successful": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reviewedFields": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unchangedFields": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "frequency": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orders": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "customers": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "orders",
+                "customers"
+              ]
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "area": {
+                  "type": "string"
+                },
+                "orders": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "area",
+                "orders"
+              ]
+            }
+          },
+          "restaurants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "receipts": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "approved": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "customers": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "id",
+                "receipts",
+                "approved",
+                "customers"
+              ]
+            }
+          }
+        },
+        "required": [
+          "customers",
+          "newCustomers",
+          "returningCustomers",
+          "receipts",
+          "review",
+          "ready",
+          "successful",
+          "failed",
+          "reviewedFields",
+          "unchangedFields",
+          "frequency",
+          "areas",
+          "restaurants"
+        ]
+      },
+      "Coordinate": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "description": "WGS84 latitude (lat) and longitude (lng) in decimal degrees."
+      },
+      "LocationFix": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "accuracy": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "heading": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "timestamp": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Unix epoch milliseconds"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "accuracy",
+          "heading",
+          "speed",
+          "timestamp"
+        ],
+        "description": "Accuracy in meters; heading in degrees clockwise from north; speed in meters/second."
+      },
+      "TrackingEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "riderId": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "zone_exit",
+              "zone_entry",
+              "stale",
+              "offline",
+              "online",
+              "return_required",
+              "assigned",
+              "pickup",
+              "delivery"
+            ]
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Unix epoch milliseconds"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Outside-zone duration in milliseconds"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          }
+        },
+        "required": [
+          "id",
+          "riderId",
+          "zoneId",
+          "kind",
+          "at"
+        ]
+      },
+      "RiderTracking": {
+        "type": "object",
+        "properties": {
+          "rider": {
+            "$ref": "#/components/schemas/RiderProfile"
+          },
+          "zone": {
+            "$ref": "#/components/schemas/Zone"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/Shift"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "onShift": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "balance": {
+            "type": "number"
+          },
+          "completedToday": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            }
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/RiderDelivery"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderDelivery"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackingEvent"
+            }
+          },
+          "finances": {
+            "$ref": "#/components/schemas/RiderFinancialBalances"
+          },
+          "journal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinancialJournal"
+            }
+          }
+        },
+        "required": [
+          "rider",
+          "online",
+          "onShift",
+          "available",
+          "balance",
+          "completedToday",
+          "offers",
+          "history",
+          "entries",
+          "events",
+          "finances",
+          "journal"
+        ]
+      },
+      "RestaurantTracking": {
+        "type": "object",
+        "properties": {
+          "restaurant": {
+            "$ref": "#/components/schemas/Restaurant"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "offered",
+                    "assigned",
+                    "picked_up",
+                    "delivered",
+                    "cancelled",
+                    "failed"
+                  ]
+                },
+                "arrivalAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Unix epoch milliseconds"
+                },
+                "location": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              },
+              "required": [
+                "id",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "restaurant",
+          "orders"
+        ]
+      },
+      "Heartbeat": {
+        "type": "object",
+        "properties": {
+          "gpsEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "gpsEnabled"
+        ]
+      },
+      "RiderLocationMessage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LocationFix"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "const": "location"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        ]
+      },
+      "RiderHeartbeatMessage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Heartbeat"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "const": "heartbeat"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        ]
+      },
+      "RiderSocketMessage": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RiderLocationMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RiderHeartbeatMessage"
+          }
+        ]
+      },
+      "RiderSocketSnapshot": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "snapshot"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RiderTracking"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ]
+      },
+      "RestaurantSocketSnapshot": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "snapshot"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RestaurantTracking"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ]
+      },
+      "SocketError": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "error"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "message"
+        ]
+      },
+      "AdminSocketSnapshot": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "snapshot"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "riders": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Rider"
+                }
+              },
+              "restaurants": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Restaurant"
+                }
+              },
+              "zones": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Zone"
+                }
+              },
+              "shifts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Shift"
+                }
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              },
+              "orders": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Order"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "restaurantId": {
+                          "type": "string"
+                        },
+                        "receiptId": {
+                          "type": "string"
+                        },
+                        "riderId": {
+                          "type": "string"
+                        },
+                        "offer": {
+                          "type": "object",
+                          "properties": {
+                            "riderId": {
+                              "type": "string"
+                            },
+                            "expires": {
+                              "type": "integer",
+                              "format": "int64",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "riderId",
+                            "expires"
+                          ]
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "riderId": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "integer",
+                                "format": "int64",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "riderId",
+                              "kind",
+                              "at"
+                            ]
+                          }
+                        },
+                        "arrivalAt": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Unix epoch milliseconds"
+                        },
+                        "pickupLocation": {
+                          "$ref": "#/components/schemas/Location"
+                        },
+                        "deliveryLocation": {
+                          "$ref": "#/components/schemas/Location"
+                        }
+                      },
+                      "required": [
+                        "restaurantId",
+                        "receiptId",
+                        "events"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "simulator": {
+                "type": "boolean"
+              },
+              "trackingEvents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TrackingEvent"
+                }
+              }
+            },
+            "required": [
+              "riders",
+              "restaurants",
+              "zones",
+              "shifts",
+              "entries",
+              "orders",
+              "simulator"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ]
+      },
+      "ReceiptFields": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "restaurant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cod": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "food": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryFee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coordinates": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "address",
+          "restaurant",
+          "reference",
+          "date",
+          "total",
+          "cod"
+        ]
+      },
+      "ReceiptSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenant": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "processing",
+              "review",
+              "failed",
+              "approved",
+              "rejected"
+            ]
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outcome": {
+            "enum": [
+              "success",
+              "failed",
+              null
+            ]
+          },
+          "confidence": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "linked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "tenant",
+          "status",
+          "progress",
+          "created",
+          "outcome",
+          "confidence",
+          "durationMs",
+          "linked"
+        ]
+      },
+      "ReceiptDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReceiptSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  },
+                  "phone": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  },
+                  "address": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  },
+                  "restaurant": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  },
+                  "reference": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  },
+                  "date": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  },
+                  "total": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  },
+                  "cod": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "confidence": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "raw",
+                      "value",
+                      "confidence"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "phone",
+                  "address",
+                  "restaurant",
+                  "reference",
+                  "date",
+                  "total",
+                  "cod"
+                ]
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "corrected": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ReceiptFields"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "imageAvailable": {
+                "type": "boolean"
+              },
+              "history": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "enum": [
+                        "approve",
+                        "correct",
+                        "reject"
+                      ]
+                    },
+                    "actor": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "before": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ReceiptFields"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "after": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ReceiptFields"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "actor",
+                    "at",
+                    "before",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "text",
+              "fields",
+              "warnings",
+              "corrected",
+              "imageAvailable",
+              "history"
+            ]
+          }
+        ]
+      },
+      "CustomerProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "address": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "address"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "addresses"
+        ]
+      },
+      "RiderPickup": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "synthetic": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "position",
+          "synthetic"
+        ]
+      },
+      "RiderProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "gpsEnabled": {
+            "type": "boolean"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "presence": {
+            "enum": [
+              "online",
+              "offline",
+              "stale"
+            ]
+          },
+          "zoneState": {
+            "enum": [
+              "inside",
+              "outside"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "available"
+        ]
+      },
+      "RiderDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "assigned",
+              "picked_up",
+              "delivered",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/RiderPickup"
+          },
+          "acceptedAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrivedRestaurantAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pickedUp": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrivedCustomerAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "delivered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrivalAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "simulatedDestination": {
+            "$ref": "#/components/schemas/Coordinate",
+            "description": "Synthetic coordinates for simulator sessions only, available after pickup."
+          },
+          "cashDueMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "cashCollectedAt": {
+            "type": "integer"
+          },
+          "returnTrip": {
+            "type": "object",
+            "properties": {
+              "requestedAt": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "receivedAt": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "requestedAt",
+              "reason"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "DeliveryContact": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "coordinates": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Confirmed latitude and longitude as a comma-separated pair when retained."
+              }
+            },
+            "required": [
+              "name",
+              "phone",
+              "address"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "ReceiptRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "replace",
+              "ordered"
+            ]
+          },
+          "order": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "created": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "FinancialJournalLine": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "minor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          }
+        },
+        "required": [
+          "account",
+          "minor"
+        ]
+      },
+      "FinancialJournal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinancialJournalLine"
+            }
+          },
+          "restaurantId": {
+            "type": "string"
+          },
+          "riderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "reference",
+          "kind",
+          "lines"
+        ]
+      },
+      "RiderFinancialBalances": {
+        "type": "object",
+        "properties": {
+          "cashMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "earningsMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "liabilityMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "remainingMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "legacyMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          }
+        },
+        "required": [
+          "cashMinor",
+          "earningsMinor",
+          "liabilityMinor",
+          "remainingMinor",
+          "legacyMinor"
+        ]
+      },
+      "FinanceRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "effectiveAt": {
+            "type": "integer"
+          },
+          "feeMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "riderMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "straightLineRateMinor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "commissionBasisPoints": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "restaurantId": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string"
+          },
+          "allowCashRefund": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "effectiveAt",
+          "feeMinor",
+          "riderMinor"
+        ]
+      },
+      "FinanceRequestInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "remittance",
+              "rider-payment",
+              "restaurant-payment",
+              "restaurant-receipt",
+              "customer-refund",
+              "expense"
+            ]
+          },
+          "minor": {
+            "type": "integer",
+            "description": "Integer EGP piastres"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "partyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "minor",
+          "reference",
+          "reason"
+        ]
+      }
+    }
+  }
+}

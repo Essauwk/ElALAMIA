@@ -1,0 +1,706 @@
+{
+  "info": {
+    "name": "Alalamia Rider Mobile v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "POST /v1/rider/orders/{orderId}/collect-cash",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/collect-cash",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/wallet/ledger",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/wallet/ledger",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/me",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/me",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/offers",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/offers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/offers/{offerId}/accept",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/offers/{{offerId}}/accept",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/offers/{offerId}/reject",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/offers/{{offerId}}/reject",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "PUT /v1/rider/location",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/v1/rider/location",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lat\": 30.0444,\n  \"lng\": 31.2357,\n  \"accuracy\": 12,\n  \"heading\": 0,\n  \"speed\": 0,\n  \"timestamp\": {{timestamp}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.variables.set(\"timestamp\", Date.now());"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /v1/rider/orders",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/orders",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/orders/{orderId}/pickup",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/pickup",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/orders/{orderId}/delivery",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/delivery",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/shifts",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/shifts",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/shifts",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/shifts",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"start\"\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/wallet/transactions",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/wallet/transactions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/notifications",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/notifications",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/heartbeat",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/heartbeat",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"gpsEnabled\": true\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/tracking",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/tracking",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/presence",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/presence",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"online\": false\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/orders/{orderId}/arrive-restaurant",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/arrive-restaurant",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/orders/{orderId}/arrive-customer",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/arrive-customer",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/orders/{orderId}/contact",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/contact",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/orders/{orderId}/fail",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/fail",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Synthetic customer declined the order\"\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/auth/enroll",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/auth/enroll",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"riderId\": \"{{riderId}}\",\n  \"deviceId\": \"{{deviceId}}\",\n  \"password\": \"{{password}}\",\n  \"enrollmentCode\": \"{{enrollmentCode}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code < 300) { const data = pm.response.json(); for (const key of [\"accessToken\",\"refreshToken\",\"enrollmentCode\"]) if (data[key]) pm.environment.set(key, data[key]); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /v1/rider/auth/login",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"riderId\": \"{{riderId}}\",\n  \"deviceId\": \"{{deviceId}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code < 300) { const data = pm.response.json(); for (const key of [\"accessToken\",\"refreshToken\",\"enrollmentCode\"]) if (data[key]) pm.environment.set(key, data[key]); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /v1/rider/auth/refresh",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/auth/refresh",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code < 300) { const data = pm.response.json(); for (const key of [\"accessToken\",\"refreshToken\",\"enrollmentCode\"]) if (data[key]) pm.environment.set(key, data[key]); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /v1/rider/auth/logout",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/auth/logout",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code < 300) { const data = pm.response.json(); for (const key of [\"accessToken\",\"refreshToken\",\"enrollmentCode\"]) if (data[key]) pm.environment.set(key, data[key]); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /v1/rider/device",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/v1/rider/device",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"platform\": \"android\",\n  \"pushToken\": null\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/sync",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/sync",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/settlements",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/settlements",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "GET /v1/rider/orders/{orderId}/route",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/route",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/orders/{orderId}/start-return",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/start-return",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Synthetic customer declined the order\"\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "POST /v1/rider/orders/{orderId}/confirm-return",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rider/orders/{{orderId}}/confirm-return",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "POST /admin/rider-enrollment/{riderId}",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/admin/rider-enrollment/{{riderId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code < 300) { const data = pm.response.json(); for (const key of [\"accessToken\",\"refreshToken\",\"enrollmentCode\"]) if (data[key]) pm.environment.set(key, data[key]); }"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

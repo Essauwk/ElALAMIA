@@ -1,0 +1,43 @@
+node_modules/
+dist/
+.runtime/
+*.log
+.env
+.env.*
+!.env.example
+
+# Local databases and sidecars
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+operations.json
+backup-manifest.json
+
+# Customer artifacts and financial exports
+/receipts/
+/uploads/
+/exports/
+/backups/
+private-expenses/
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.zip
+receipt*.png
+receipt*.jpg
+receipt*.jpeg
+receipt*.webp
+
+# Credentials and TLS material
+private-credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.crt
+*.cer

@@ -1,0 +1,65 @@
+{
+  "name": "Alalamia isolated development",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:4170/api",
+      "enabled": true
+    },
+    {
+      "key": "riderId",
+      "value": "R-101",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "deviceId",
+      "value": "pilot-device-1",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "enrollmentCode",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "offerId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "staffToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

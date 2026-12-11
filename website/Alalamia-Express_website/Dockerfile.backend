@@ -1,0 +1,15 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY admin-dashboard/package.json admin-dashboard/package.json
+COPY restaurant-dashboard/package.json restaurant-dashboard/package.json
+COPY rider-simulator/package.json rider-simulator/package.json
+RUN npm ci --omit=dev --no-audit && mkdir -p /app/runtime && chown node:node /app/runtime
+COPY backend/ backend/
+COPY receipt-service/ receipt-service/
+COPY shared/ shared/
+ENV NODE_ENV=production ALALAMIA_DATA_DIR=/app/runtime ALALAMIA_BACKEND_BIND=0.0.0.0
+USER node
+EXPOSE 4170
+HEALTHCHECK --interval=20s CMD ["node", "-e", "fetch('http://127.0.0.1:4170/api/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+CMD ["node", "backend/server.ts"]
