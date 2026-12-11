@@ -10,9 +10,12 @@ export async function openPostgresOperations<T>(connectionString:string,initiali
  const plain=process.env.ALALAMIA_POSTGRES_LOCAL_PLAINTEXT==='1'
  if(plain&&!['localhost','127.0.0.1','[::1]'].includes(address.hostname))throw Error('Plain PostgreSQL is restricted to loopback')
  for(const name of [...address.searchParams.keys()])if(name.startsWith('ssl')||name==='uselibpqcompat')address.searchParams.delete(name)
+ const isRailwayInternal=address.hostname.endsWith('.railway.internal')
+ const isRailwayProxy=address.hostname.endsWith('.rlwy.net')||address.hostname.endsWith('.railway.app')
  const caPath=process.env.ALALAMIA_POSTGRES_CA
+ const ssl=plain||isRailwayInternal?false:{rejectUnauthorized:!(isRailwayProxy||process.env.ALALAMIA_POSTGRES_REJECT_UNAUTHORIZED==='0'),...(caPath?{ca:readFileSync(caPath,'utf8')}:{})}
  const client=new Client({connectionString:address.toString(),
-  ssl:plain?false:{rejectUnauthorized:true,...(caPath?{ca:readFileSync(caPath,'utf8')}:{})},
+  ssl,
   connectionTimeoutMillis:5000,statement_timeout:5000,query_timeout:6000,application_name:'alalamia-express'})
  let connected=true
  client.on('error',()=>{connected=false})

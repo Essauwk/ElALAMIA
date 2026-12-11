@@ -15,7 +15,8 @@ enum LocationIssue { none, serviceOff, denied, deniedForever, mock }
 /// Holds the whole courier session: auth, server state, live location,
 /// websocket (offers) and the mandatory-location gate.
 class AppState extends ChangeNotifier {
-  Api api = Api('http://10.0.2.2:4170');
+  static const defaultServerUrl = 'https://elalamia-production.up.railway.app';
+  Api api = Api(defaultServerUrl);
   SharedPreferences? _prefs;
 
   bool ready = false;
@@ -51,9 +52,9 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     await AppNotifications.init();
     _prefs = await SharedPreferences.getInstance();
-    var savedUrl = _prefs!.getString('baseUrl') ?? 'http://10.0.2.2:4170';
-    if (savedUrl.endsWith(':3000')) {
-      savedUrl = '${savedUrl.substring(0, savedUrl.length - 5)}:4170';
+    var savedUrl = _prefs!.getString('baseUrl') ?? defaultServerUrl;
+    if (savedUrl.contains('10.0.2.2') || savedUrl.contains('192.168.') || savedUrl.contains('10.10.') || savedUrl.endsWith(':3000')) {
+      savedUrl = defaultServerUrl;
       await _prefs!.setString('baseUrl', savedUrl);
     }
     api = Api(savedUrl, _prefs!.getString('token'));

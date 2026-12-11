@@ -141,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         textDirection: TextDirection.ltr,
                         decoration: const InputDecoration(
                           labelText: 'عنوان السيرفر',
-                          helperText: 'المحاكي: http://10.0.2.2:4170 — موبايل حقيقي: http://IP-الجهاز:4170',
+                          helperText: 'السيرفر الرسمي: https://elalamia-production.up.railway.app',
                           helperMaxLines: 2,
                         ),
                       ),
