@@ -8,7 +8,7 @@ import {openPostgresOperations} from './postgres-operations.ts'
 import {pickRule,positiveMinor,priceReceipt,retryPendingDeliveries,updateFinancialRequest} from './finance.ts'
 import {accountBalance,emptyFinance,financialReport,type FinancialRequest} from '../shared/finance.ts'
 import {receiptService,ReceiptRateLimit,type ReceiptAnalytics} from '../receipt-service/service.ts'
-import {normalizePhone} from '../receipt-service/parser.ts'
+import {extractSmartDraft,normalizePhone} from '../receipt-service/parser.ts'
 import {riderDeliveryAction,riderSnapshot} from './rider.ts'
 import {advance,endOrder,evaluateDispatch,respond,seed,tick} from './dispatch.ts'
 import {finished,walletDetails,type Coordinate,type State,type Order} from '../shared/model.ts'
@@ -131,8 +131,11 @@ function upsert<T extends {id:string}>(items:T[],item:T){
  if(i<0)items.push(item)
  else items[i]=item
 }
-function publicOrder({id,created,status,estimate,pickedUp,delivered,actual}:Order){
- return {id,created,status,estimate,pickedUp,delivered,actual}
+function publicOrder({id,created,status,estimate,pickedUp,delivered,actual,pickupVerifiedAt}:Order){
+ return {id,created,status,estimate,pickedUp,delivered,actual,pickupVerifiedAt}
+}
+function newPickupCode(){
+ return String(Math.floor(1000+Math.random()*9000))
 }
 const {NODE_ENV}=process.env
 const simulator=NODE_ENV!=='production'
@@ -294,7 +297,7 @@ async function createOrder(restaurantId:string,receiptId:string,now:number){
  const finance=priceReceipt(rule,approved,state.restaurants.find(restaurant=>restaurant.id===restaurantId)?.position)
  if(rule&&!finance)throw Error('Receipt requires financial review')
  const next=structuredClone(state)
- const order:Order={id:'ORD-'+randomUUID(),restaurantId,receiptId,receiptFingerprint,created:now,status:'queued',events:[],
+ const order:Order={id:'ORD-'+randomUUID(),restaurantId,receiptId,receiptFingerprint,pickupCode:newPickupCode(),created:now,status:'queued',events:[],
   ...(finance?{finance}:{financialStatus:'unconfigured'})}
  next.orders.push(order)
  await save(next)
@@ -433,6 +436,102 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
   if(scope==='health')return send(200,{ok:true})
   if(!versioned&&scope==='ready')return send(operations.healthy()?200:503,{ok:operations.healthy(),store:databaseUrl?'postgresql':'sqlite'})
   const token=String(req.headers.authorization??'').replace(/^Bearer /,'')
+  if(!versioned&&scope==='dev-console'){
+   if(staffRole(token)!=='owner')throw new HttpError(403,'Owner authorization required')
+   const actor='dev-console:'+tokenHash(token).slice(0,12)
+   if(method==='GET'&&resource==='overview'){
+    return send(200,{
+     store:databaseUrl?'postgresql':'sqlite',
+     staffAccounts:(state.staffAccounts??[]).map(a=>({
+      id:a.id,
+      role:a.role,
+      hasPassword:Boolean(state.staffAuth?.credentials.some(c=>c.riderId===a.id&&c.password)),
+      activeSessions:(state.staffAuth?.sessions??[]).filter(s=>s.riderId===a.id&&s.refreshExpiresAt>Date.now()).length
+     })),
+     stats:{
+      orders:state.orders.length,
+      activeOrders:state.orders.filter(o=>!finished(o)).length,
+      riders:state.riders.length,
+      restaurants:state.restaurants.length,
+      zones:state.zones.length,
+      customers:(state.customers??[]).length,
+      shifts:state.shifts.length,
+      journal:(state.finance?.journal??[]).length
+     }
+    })
+   }
+   if(method==='POST'&&resource==='staff'){
+    const data=await parse(req)
+    const staffId=str(data,'staffId')
+    const password=str(data,'password')
+    const role=data.role
+    if(!/^[a-zA-Z0-9._-]{2,100}$/.test(staffId))throw Error('معرّف الموظف يجب أن يكون حروف إنجليزية وأرقام فقط (مثال: ahmed_ops)')
+    if(password.length<4)throw Error('كلمة المرور يجب أن تكون 4 أحرف على الأقل')
+    if(!isStaffRole(role))throw Error('صلاحية غير صالحة')
+    const hashed=await hashPassword(password,4)
+    const next=structuredClone(state)
+    const auth=next.staffAuth??=emptyMobileAuth()
+    next.staffAccounts=(next.staffAccounts??[]).filter(a=>a.id!==staffId)
+    next.staffAccounts.push({id:staffId,role})
+    auth.credentials=auth.credentials.filter(c=>c.riderId!==staffId)
+    auth.credentials.push({riderId:staffId,password:hashed})
+    auditChange(next,actor,'dev-staff-upsert',staffId+':'+role)
+    await save(next);publish()
+    return send(200,{ok:true,id:staffId,role})
+   }
+   if(method==='DELETE'&&resource==='staff'&&id){
+    const next=structuredClone(state)
+    const auth=next.staffAuth??=emptyMobileAuth()
+    next.staffAccounts=(next.staffAccounts??[]).filter(a=>a.id!==id)
+    auth.credentials=auth.credentials.filter(c=>c.riderId!==id)
+    auth.sessions=auth.sessions.filter(s=>s.riderId!==id)
+    auditChange(next,actor,'dev-staff-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(method==='POST'&&resource==='reset'){
+    const data=await parse(req)
+    const mode=data.mode
+    if(mode!=='operations'&&mode!=='full')throw Error('Invalid reset mode')
+    const next=structuredClone(state)
+    next.orders=[]
+    next.shifts=[]
+    next.entries=[]
+    next.trackingEvents=[]
+    next.notices=[]
+    next.receiptRequests=[]
+    next.offerPushAcks=[]
+    next.mobileActions=[]
+    next.finance={...emptyFinance(),rules:mode==='operations'?(next.finance?.rules??[]):[]}
+    if(mode==='operations'){
+     for(const r of next.riders){
+      r.available=true
+      delete r.outsideSince
+      delete r.presence
+      delete r.zoneState
+     }
+    }else{
+     next.riders=[]
+     next.restaurants=[]
+     next.zones=[]
+     next.customers=[]
+     next.codes={}
+     next.mobileAuth=emptyMobileAuth()
+    }
+    auditChange(next,actor,'dev-db-reset',mode)
+    await save(next);publish()
+    return send(200,{ok:true,mode})
+   }
+   if(method==='GET'&&resource==='backup'){
+    const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')
+    res.writeHead(200,{
+     'Content-Type':'application/json; charset=utf-8',
+     'Content-Disposition':`attachment; filename="alalamia-backup-${stamp}.json"`
+    })
+    return res.end(JSON.stringify(state,null,2))
+   }
+   throw new HttpError(404,'Unknown dev-console endpoint')
+  }
   if(!versioned&&scope==='internal'&&resource==='mobile-offers'){
    const workerKey=process.env.ALALAMIA_PUSH_WORKER_KEY??''
    if(workerKey.length<32||!equal(workerKey,token))throw new HttpError(401,'Push worker authorization required')
@@ -882,6 +981,7 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     id:'ORD-'+randomUUID(),
     restaurantId:restaurant.id,
     receiptId:'MANUAL-'+randomUUID(),
+    pickupCode:newPickupCode(),
     created:now,
     status:'queued',
     events:[],
@@ -914,17 +1014,20 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    if(method==='GET'&&id&&!operation){
     const existing=state.orders.find(order=>order.restaurantId===restaurant.id&&order.receiptId===id)
     const detail=receipts.detail(restaurant.id,id,'restaurant')
+    const draft=extractSmartDraft(detail.text??'',detail.fields,detail.corrected??undefined)
     const flat={
-     name:detail.corrected?.name??detail.fields.name.value??'',
-     phone:detail.corrected?.phone??detail.fields.phone.value??'',
-     address:detail.corrected?.address??detail.fields.address.value??'',
-     total:detail.corrected?.total??detail.fields.total.value??'',
-     cod:detail.corrected?.cod??detail.fields.cod.value??detail.fields.total.value??'',
+     name:draft.name,
+     phone:draft.phone,
+     address:draft.address,
+     itemsText:draft.itemsText,
+     total:draft.total,
+     deliveryFee:draft.deliveryFee,
+     cod:draft.deliveryFee||draft.total,
      payment:detail.corrected?.payment??detail.fields.payment.value??'cash',
-     coordinates:detail.corrected?.coordinates??detail.fields.coordinates.value??'',
-     reference:detail.corrected?.reference??detail.fields.reference.value??''
+     coordinates:draft.coordinates,
+     reference:draft.reference
     }
-    return send(200,{id:detail.id,status:existing?'ordered':detail.status,progress:detail.progress,confidence:detail.confidence,fields:flat,warnings:detail.warnings,order:existing?publicOrder(existing):undefined})
+    return send(200,{id:detail.id,status:existing?'ordered':detail.status,progress:detail.progress,confidence:detail.confidence,fields:flat,rawText:detail.text??'',warnings:detail.warnings,order:existing?publicOrder(existing):undefined})
    }
    if(method==='POST'&&id&&operation==='confirm'){
     const existing=state.orders.find(order=>order.restaurantId===restaurant.id&&order.receiptId===id)
@@ -1029,6 +1132,19 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
   if(resource==='receipts'&&id){
    if(method==='GET'&&operation==='status')return send(200,requestView(restaurant.id,id))
    throw new HttpError(403,'Receipt review requires internal authorization')
+  }
+  if(method==='POST'&&resource==='orders'&&id&&operation==='verify-pickup'){
+   const entered=str(data,'code').replace(/\s+/g,'').toUpperCase()
+   const next=structuredClone(state)
+   const order=next.orders.find(o=>o.id===id&&o.restaurantId===restaurant.id)
+   if(!order)throw new HttpError(404,'الطلب غير موجود')
+   if(order.status!=='assigned')throw new HttpError(409,'لا يمكن تأكيد الكود إلا عند تعيين المندوب قبل الاستلام')
+   const expected=(order.pickupCode??order.id.replace(/[^A-Za-z0-9]/g,'').slice(-4)).toUpperCase()
+   if(entered!==expected)throw new HttpError(400,'كود الاستلام غير صحيح — تأكد من الكود الظاهر على موبايل المندوب')
+   order.pickupVerifiedAt=Date.now()
+   await save(next)
+   publish()
+   return send(200,{ok:true,pickupVerifiedAt:order.pickupVerifiedAt,order:publicOrder(order)})
   }
   if(method==='POST'&&resource==='orders'){
    const receiptId=str(data,'receiptId')

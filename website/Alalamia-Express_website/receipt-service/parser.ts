@@ -111,3 +111,148 @@ export function reviewFields(input:unknown):ReceiptFields{
  })) as ReceiptFields
 }
 export const fieldValues=(fields:ExtractedFields):ReceiptFields=>Object.fromEntries(receiptFields.map(key=>[key,fields[key].value])) as ReceiptFields
+
+export type SmartReceiptDraft={
+ name:string
+ phone:string
+ address:string
+ itemsText:string
+ total:string
+ deliveryFee:string
+ reference:string
+ coordinates:string
+}
+
+function cleanLineVal(line:string,re:RegExp){
+ const m=re.exec(line)
+ if(!m)return ''
+ return m[1].replace(/^[\s:：\-–—.=]+/,'').replace(/[\s:：\-–—]+$/,'').trim()
+}
+
+function lastNumberOnLine(line:string){
+ const nums=[...digits(line).replace(/٬/g,',').replace(/٫/g,'.').matchAll(/(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?/g)]
+ if(!nums.length)return ''
+ const val=Number(nums[nums.length-1][0].replace(/,/g,''))
+ return Number.isFinite(val)&&val>0&&val<100000?String(val):''
+}
+
+export function extractSmartDraft(text:string,extracted:ExtractedFields,corrected?:ReceiptFields):SmartReceiptDraft{
+ const lines=text.split(/\r?\n/).map(l=>digits(l).replace(/\s+/g,' ').trim()).filter(Boolean)
+ const usedLines=new Set<number>()
+
+ let phone=corrected?.phone??extracted.phone.value??(extracted.phone.raw?normalizePhone(extracted.phone.raw)??extracted.phone.raw:'')??''
+ if(!phone){
+  for(let i=0;i<lines.length;i++){
+   const line=lines[i]
+   if(/(?:مطعم|restaurant|hotline|الخط الساخن|شكاوى|اداره|إدارة)/i.test(line))continue
+   const compact=line.replace(/[\s().-]+/g,'')
+   const m=/(?:\+?20|0020)?(0?1[0125]\d{8})/.exec(compact)
+   if(m){
+    const local=m[1].startsWith('0')?m[1]:'0'+m[1]
+    phone=local
+    usedLines.add(i)
+    break
+   }
+  }
+ }
+ if(phone.startsWith('+20'))phone='0'+phone.slice(3)
+
+ let name=corrected?.name??extracted.name.value??extracted.name.raw??''
+ if(!name){
+  const nameRe=/(?:اسم\s*العميل|اسم\s*الزبون|العميل|الزبون|الاسم|اسم\s*المستلم|المستلم|customer\s*name|customer|client|recipient|name)\s*[:：\-–—]?\s*(.+)$/i
+  for(let i=0;i<lines.length;i++){
+   const val=cleanLineVal(lines[i],nameRe)
+   if(val&&val.length>=2&&val.length<=80&&/\p{L}/u.test(val)&&!/(?:01[0125]\d{7}|توصيل|اجمالي|إجمالي|فاتور|total|phone|address)/i.test(val)){
+    name=val
+    usedLines.add(i)
+    break
+   }
+  }
+ }
+
+ let address=corrected?.address??extracted.address.value??extracted.address.raw??''
+ if(!address){
+  const addrLabelRe=/(?:عنوان\s*التوصيل|عنوان\s*العميل|العنوان|عنوان|delivery\s*address|customer\s*address|address)\s*[:：\-–—]?\s*(.+)$/i
+  const addrHintRe=/(?:شارع|ش\/|ش\s|عمارة|عماره|برج|دور|شقة|شقه|بجوار|امام|أمام|خلف|ميدان|منطقة|منطقه|حي\s|مدينة|مدينه|طريق|كوبري|كوبرى|street|st\.|bldg|floor|apt)/i
+  const parts:string[]=[]
+  for(let i=0;i<lines.length;i++){
+   const line=lines[i]
+   const labeled=cleanLineVal(line,addrLabelRe)
+   if(labeled&&labeled.length>=3){
+    parts.push(labeled)
+    usedLines.add(i)
+    if(i+1<lines.length&&addrHintRe.test(lines[i+1])&&!/01[0125]\d{8}/.test(lines[i+1])){
+     parts.push(lines[i+1])
+     usedLines.add(i+1)
+    }
+    break
+   }
+  }
+  if(!parts.length){
+   for(let i=0;i<lines.length;i++){
+    if(usedLines.has(i))continue
+    if(addrHintRe.test(lines[i])&&lines[i].length>=5&&lines[i].length<=160){
+     parts.push(lines[i])
+     usedLines.add(i)
+     if(parts.length>=2)break
+    }
+   }
+  }
+  address=parts.join(' - ')
+ }
+
+ let deliveryFee=corrected?.deliveryFee??extracted.deliveryFee.value??extracted.deliveryFee.raw??''
+ if(!deliveryFee){
+  for(let i=0;i<lines.length;i++){
+   if(/(?:توصيل|دليفري|دليفرى|شحن|delivery|shipping)/i.test(lines[i])){
+    const num=lastNumberOnLine(lines[i])
+    if(num){deliveryFee=num;usedLines.add(i);break}
+   }
+  }
+ }
+
+ let total=corrected?.total??extracted.total.value??corrected?.cod??extracted.cod.value??extracted.total.raw??''
+ if(!total){
+  for(let i=lines.length-1;i>=0;i--){
+   if(/(?:الإجمالي|الاجمالى|اجمالي|المطلوب|الصافي|الصافى|صافي|المجموع|الحساب|grand\s*total|net\s*total|total|amount\s*due)/i.test(lines[i])){
+    const num=lastNumberOnLine(lines[i])
+    if(num){total=num;usedLines.add(i);break}
+   }
+  }
+ }
+
+ let reference=corrected?.reference??extracted.reference.value??extracted.reference.raw??''
+ if(!reference){
+  const refRe=/(?:رقم\s*الطلب|رقم\s*الفاتورة|رقم\s*الفاتوره|فاتورة|فاتوره|أوردر|اوردر|order\s*(?:no|#|id|ref)?|invoice\s*(?:no|#)?|ref)\s*[:：#\-–—]?\s*([A-Za-z0-9-]{2,20})/i
+  for(let i=0;i<lines.length;i++){
+   const m=refRe.exec(lines[i])
+   if(m){reference=m[1];usedLines.add(i);break}
+  }
+ }
+
+ const skipMetaRe=/^(?:[-=_*#~.\s]+|(?:تاريخ|التاريخ|الوقت|date|time|كاشير|cashier|فرع|branch|شكراً|شكرا|thank|welcome|أهلاً|اهلا|ضريبة|ضريبه|vat|tax|خصم|discount|نقدي|نقدى|cash|مدفوع|paid|باقي|الباقي|change|هاتف|تليفون|موبايل|phone|tel|mobile|عميل|العميل|عنوان|العنوان|توصيل|دليفري|اجمالي|إجمالي|المجموع|الصافي|المطلوب|total|subtotal|delivery|invoice|receipt|فاتورة|طلب|أوردر).*)$/i
+ const itemLines:string[]=[]
+ for(let i=0;i<lines.length;i++){
+  if(usedLines.has(i))continue
+  const line=lines[i]
+  if(line.length<3||line.length>90)continue
+  if(skipMetaRe.test(line))continue
+  if(/(?:01[0125]\d{7}|https?:\/\/|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})/i.test(line))continue
+  // Keep lines that contain letters AND a number (qty or price), which strongly indicates an order item
+  if(/\p{L}/u.test(line)&&/\d/.test(line)){
+   itemLines.push(line)
+   if(itemLines.length>=12)break
+  }
+ }
+
+ return {
+  name,
+  phone,
+  address,
+  itemsText:itemLines.join('\n'),
+  total,
+  deliveryFee,
+  reference,
+  coordinates:corrected?.coordinates??extracted.coordinates.value??''
+ }
+}

@@ -9,9 +9,9 @@ import {Statement} from './Statement'
 import '../shared/style.css'
 import './portal.css'
 
-type PublicOrder=Pick<Order,'id'|'status'|'created'|'estimate'|'pickedUp'|'delivered'|'actual'>
+type PublicOrder=Pick<Order,'id'|'status'|'created'|'estimate'|'pickedUp'|'delivered'|'actual'|'pickupVerifiedAt'>
 type OrderFormFields={name:string;phone:string;address:string;itemsText:string;mapsLink:string;deliveryFee:string;total:string;coordinates:string;reference:string}
-type ScanResult={id:string;status:string;progress:number;confidence?:number|null;fields?:Partial<OrderFormFields>;warnings?:string[];order?:PublicOrder}
+type ScanResult={id:string;status:string;progress:number;confidence?:number|null;fields?:Partial<OrderFormFields>;rawText?:string;warnings?:string[];order?:PublicOrder}
 
 const emptyFields:OrderFormFields={name:'',phone:'',address:'',itemsText:'',mapsLink:'',deliveryFee:'25',total:'',coordinates:'',reference:''}
 const statuses={queued:['Waiting for a rider','بانتظار مندوب'],offered:['Waiting for a rider','بانتظار مندوب'],assigned:['Rider assigned','تم تعيين مندوب'],picked_up:['Out for delivery','الطلب في الطريق'],delivered:['Delivered','تم التسليم'],cancelled:['Cancelled','تم الإلغاء'],failed:['Failed delivery','تعذر التسليم']} as const
@@ -35,8 +35,11 @@ function Portal(){
  const [scanStatus,setScanStatus]=useState('')
  const [scanProgress,setScanProgress]=useState(0)
  const [scanConfidence,setScanConfidence]=useState<number|null>(null)
+ const [scanRawText,setScanRawText]=useState('')
  const [fields,setFields]=useState<OrderFormFields>(emptyFields)
  const [fieldsLoaded,setFieldsLoaded]=useState(false)
+ const [pickupInputs,setPickupInputs]=useState<Record<string,string>>({})
+ const [verifyingId,setVerifyingId]=useState('')
 
  const [arabic,setArabic]=useState(()=>localStorage.getItem('alalamia.portal.lang')!=='en')
  const t=(en:string,ar:string)=>arabic?ar:en
@@ -144,8 +147,21 @@ function Portal(){
      return
     }
     if(res.status!=='queued'&&res.status!=='processing'){
+     setScanRawText(res.rawText??'')
      if(res.fields){
-      setFields(cur=>({...emptyFields,...cur,...res.fields,deliveryFee:cur.deliveryFee||'25'}))
+      const f=res.fields
+      setFields(cur=>({
+       ...emptyFields,
+       ...cur,
+       name:f.name||cur.name,
+       phone:f.phone||cur.phone,
+       address:f.address||cur.address,
+       itemsText:f.itemsText||cur.itemsText,
+       total:f.total||cur.total,
+       deliveryFee:f.deliveryFee||cur.deliveryFee||'25',
+       reference:f.reference||cur.reference,
+       coordinates:f.coordinates||cur.coordinates
+      }))
      }
      setFieldsLoaded(true)
      return
@@ -170,7 +186,22 @@ function Portal(){
 
  function reset(){
   fileVersion.current++
-  setPreview('');setScanId('');setScanStatus('');setScanProgress(0);setScanConfidence(null);setFields(emptyFields);setFieldsLoaded(false)
+  setPreview('');setScanId('');setScanStatus('');setScanProgress(0);setScanConfidence(null);setScanRawText('');setFields(emptyFields);setFieldsLoaded(false)
+ }
+
+ async function verifyPickupCode(orderId:string){
+  const entered=(pickupInputs[orderId]??'').trim()
+  if(!entered){setError(t('Enter the 4-digit code shown on the rider app','أدخل كود الاستلام الظاهر على موبايل المندوب'));return}
+  setVerifyingId(orderId);setError('');setNotice('')
+  try{
+   const res=await api<{ok:boolean;pickupVerifiedAt:number;order:PublicOrder}>('restaurant/orders/'+encodeURIComponent(orderId)+'/verify-pickup',{...json({code:entered}),headers:{Authorization:'Bearer '+token}})
+   setOrders(all=>all.map(o=>o.id===orderId?res.order:o))
+   setTracking(cur=>cur?{...cur,orders:cur.orders.map(o=>o.id===orderId?{...o,pickupVerifiedAt:res.pickupVerifiedAt}:o)}:cur)
+   setPickupInputs(cur=>({...cur,[orderId]:''}))
+   setNotice(t('Pickup code verified! The rider can now start delivery.','تم تأكيد كود الاستلام بنجاح ✓ — المندوب يقدر يضغط «تم الاستلام» ويبدأ التوصيل الآن.'))
+  }catch(err){
+   setError((err as Error).message)
+  }finally{setVerifyingId('')}
  }
 
  function logout(){
@@ -373,6 +404,10 @@ function Portal(){
           {scanConfidence!==null&&<span className="badge good">{t('Confidence','دقة')} {scanConfidence}%</span>}
          </div>
         }
+        {scanRawText&&<details style={{background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:10,padding:'8px 10px',fontSize:'.8rem'}}>
+         <summary style={{cursor:'pointer',fontWeight:700,color:'#334155'}}>{t('Raw OCR text (click to view)','النص المقروء من الصورة (اضغط للعرض)')}</summary>
+         <pre style={{whiteSpace:'pre-wrap',marginTop:8,fontFamily:'inherit',color:'#475569',maxHeight:160,overflow:'auto'}}>{scanRawText}</pre>
+        </details>}
        </div>
        {orderFieldsForm}
       </div>
@@ -388,6 +423,29 @@ function Portal(){
       {!!tracking.orders.length&&<label>{t('Tracked order','الطلب المتابَع')}<select value={order?.id??''} onChange={e=>setSelectedOrder(e.target.value)}>{[...tracking.orders].reverse().map(item=><option key={item.id} value={item.id}>{item.id}</option>)}</select></label>}
       <TrackingMap markers={markers} label="Restaurant and assigned rider locations" simulationLabel="Live map"/>
       {order&&<div className="line spread"><span className="badge">{order.approaching?t('Rider approaching','المندوب يقترب'):statusLabel(order.status)}</span>{order.riderName&&<strong>{order.riderName}</strong>}{order.status==='assigned'&&order.arrivalAt&&<span className="small">{t('ETA','الوصول المتوقع')} · {new Date(order.arrivalAt).toLocaleTimeString(arabic?'ar-EG':'en-EG',{timeZone:'Africa/Cairo'})}</span>}</div>}
+      {order&&order.status==='assigned'&&(
+       order.pickupVerifiedAt
+        ?<div style={{background:'#ecfdf5',border:'1px solid #86efac',color:'#166534',borderRadius:12,padding:'10px 14px',fontWeight:700,fontSize:'.9rem'}}>
+          ✓ {t('Pickup code verified — rider can confirm pickup now','تم تأكيد كود الاستلام ✓ — المندوب يقدر يضغط «تم الاستلام» ويبدأ رحلته الآن')}
+         </div>
+        :<div style={{background:'#fffbeb',border:'1.5px solid #fcd34d',borderRadius:14,padding:'12px 14px',display:'grid',gap:8}}>
+          <strong style={{color:'#92400e',fontSize:'.92rem'}}>🔐 {t('Verify rider pickup code before handover','تأكيد كود المندوب قبل تسليم الأوردر (للأمان)')}</strong>
+          <p className="small muted" style={{margin:0}}>{t('Ask the rider for the 4-digit code shown on their app and enter it here to unlock pickup.','اطلب من المندوب الكود المكوّن من 4 أرقام الظاهر في تطبيقه وأدخله هنا لتفعيل زر الاستلام عنده.')}</p>
+          <div className="line" style={{gap:8}}>
+           <input
+            dir="ltr"
+            maxLength={6}
+            placeholder="مثال: 4821"
+            value={pickupInputs[order.id]??''}
+            onChange={e=>setPickupInputs(cur=>({...cur,[order.id]:e.target.value}))}
+            style={{maxWidth:160,textAlign:'center',fontWeight:800,fontSize:'1.1rem',letterSpacing:3}}
+           />
+           <button type="button" className="btn primary" disabled={verifyingId===order.id} onClick={()=>void verifyPickupCode(order.id)}>
+            {verifyingId===order.id?t('Verifying…','جاري التأكيد…'):t('Confirm Handover','تأكيد تسليم الطلب للمندوب')}
+           </button>
+          </div>
+         </div>
+      )}
      </section>}
 
      <section className="panel stack">

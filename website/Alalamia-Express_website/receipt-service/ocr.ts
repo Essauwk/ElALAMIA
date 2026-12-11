@@ -61,7 +61,7 @@ export function localOcr(directory:string):OcrProvider {
    const start=performance.now()
    report=progress
    progress(10)
-   const cleaned=await sharp(image,{limitInputPixels:maxPixels,failOn:'warning'}).autoOrient().flatten({background:'#fff'}).greyscale().normalise().median(3).resize({width:1500,height:2700,fit:'inside'}).png().toBuffer()
+   const cleaned=await sharp(image,{limitInputPixels:maxPixels,failOn:'warning'}).autoOrient().flatten({background:'#fff'}).greyscale().normalise().sharpen().resize({width:1800,height:2800,fit:'inside'}).png().toBuffer()
    progress(25)
    try{
     worker??=prepare()

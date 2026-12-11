@@ -62,7 +62,7 @@ export function trackingView(state:State,restaurantId:string,now:number){
   const rider=o.status==='assigned'||o.status==='picked_up'?state.riders.find(r=>r.id===o.riderId):undefined
   const location=rider&&online(rider,now)?rider.location:undefined
   const approaching=o.status==='assigned'&&Boolean(location&&distance(location,restaurant.position)<=250)
-  return {id:o.id,status:o.status,arrivalAt:o.arrivalAt,riderName:rider?.name,approaching,location}
+  return {id:o.id,status:o.status,arrivalAt:o.arrivalAt,pickupVerifiedAt:o.pickupVerifiedAt,riderName:rider?.name,approaching,location}
  })
  return {restaurant,orders}
 }

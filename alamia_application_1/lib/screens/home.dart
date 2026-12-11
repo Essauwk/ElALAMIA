@@ -431,14 +431,39 @@ class _ActiveOrderView extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
+                    color: order['pickup_verified'] == true ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    border: Border.all(
+                      color: order['pickup_verified'] == true ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A),
+                    ),
                   ),
-                  child: Row(children: [
-                    const Text('كود الأوردر (قوله للمطعم):', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    const Spacer(),
-                    Text(order['code'], style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 3, color: Brand.navy)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Text('كود الاستلام (قوله للمطعم):', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      const Spacer(),
+                      Text(order['code'].toString(), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 4, color: Brand.navy)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Icon(
+                        order['pickup_verified'] == true ? Icons.verified_rounded : Icons.lock_clock_rounded,
+                        size: 16,
+                        color: order['pickup_verified'] == true ? Brand.green : const Color(0xFFB45309),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          order['pickup_verified'] == true
+                              ? 'المطعم أكّد الكود ✓ — اضغط «تم الاستلام» لبدء التوصيل'
+                              : 'اعطِ الكود للمطعم أولاً ليؤكده عنده لتفعيل زر «تم الاستلام»',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: order['pickup_verified'] == true ? Brand.green : const Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                    ]),
                   ]),
                 ),
                 const SizedBox(height: 12),
@@ -587,9 +612,9 @@ class _ActiveOrderView extends StatelessWidget {
             )
           else if (st == 'arrived_restaurant')
             BigButton(
-              label: 'تم الاستلام',
-              icon: Icons.check_rounded,
-              color: Brand.navy,
+              label: order['pickup_verified'] == true ? 'تم الاستلام' : 'بانتظار تأكيد المطعم للكود',
+              icon: order['pickup_verified'] == true ? Icons.check_rounded : Icons.lock_outline_rounded,
+              color: order['pickup_verified'] == true ? Brand.navy : const Color(0xFF94A3B8),
               foreground: Colors.white,
               busy: s.busy,
               onPressed: () => run(s.step(id, 'picked-up')),

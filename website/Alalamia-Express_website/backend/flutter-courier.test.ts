@@ -31,6 +31,7 @@ test('unified Flutter courier flow syncs live with Admin Dashboard and Finance',
    ALALAMIA_BACKEND_BIND:'127.0.0.1',
    ALALAMIA_ADMIN_KEY:adminKey,
    ALALAMIA_FINANCE_KEY:financeKey,
+   ALALAMIA_STAFF_TOKENS:JSON.stringify({['owner-dev-token-12345678901234567890']:'owner'}),
    ALALAMIA_DEMO_FINANCE:'1'
   },
   stdio:'pipe'
@@ -93,11 +94,40 @@ test('unified Flutter courier flow syncs live with Admin Dashboard and Finance',
   await new Promise(r=>setTimeout(r,150))
   assert.equal(wsMessages.some(m=>m.type==='offer'),true)
 
-  // 6. Accept -> Arrived -> Picked up -> Delivered
-  const stateWithOffer=await (await fetch(base+'/courier/state',{headers:authHeader})).json() as {offer:{order:{id:string}}}
+  // 6. Accept -> Arrived -> Pickup blocked until Restaurant verifies code -> Picked up -> Delivered
+  const stateWithOffer=await (await fetch(base+'/courier/state',{headers:authHeader})).json() as {offer:{order:{id:string;code:string}}}
   assert.equal(stateWithOffer.offer.order.id,sim.order_id)
 
-  for(const step of ['accept','arrived','picked-up','delivered']){
+  for(const step of ['accept','arrived']){
+   const r=await fetch(`${base}/orders/${encodeURIComponent(sim.order_id)}/${step}`,{
+    method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0456,lng:31.2341})
+   })
+   assert.equal(r.status,200,`step ${step} failed`)
+  }
+
+  // Courier cannot pick up before restaurant enters the pickup code
+  const blockedPickup=await fetch(`${base}/orders/${encodeURIComponent(sim.order_id)}/picked-up`,{
+   method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0456,lng:31.2341})
+  })
+  assert.equal(blockedPickup.status,409)
+
+  // Get restaurant access code from admin API and verify pickup code
+  const restCodeRes=await (await fetch(base+'/api/admin/access/REST-01',{headers:adminHeaders})).json() as {token:string}
+  const restHeaders={Authorization:`Bearer ${restCodeRes.token}`,'Content-Type':'application/json'}
+  const wrongCode=await fetch(`${base}/api/restaurant/orders/${encodeURIComponent(sim.order_id)}/verify-pickup`,{
+   method:'POST',headers:restHeaders,body:JSON.stringify({code:'0000'})
+  })
+  assert.equal(wrongCode.status,400)
+
+  const courierBeforePickup=await (await fetch(base+'/courier/state',{headers:authHeader})).json() as {active_order:{code:string;pickup_verified:boolean}}
+  assert.equal(courierBeforePickup.active_order.pickup_verified,false)
+
+  const okVerify=await fetch(`${base}/api/restaurant/orders/${encodeURIComponent(sim.order_id)}/verify-pickup`,{
+   method:'POST',headers:restHeaders,body:JSON.stringify({code:courierBeforePickup.active_order.code})
+  })
+  assert.equal(okVerify.status,200)
+
+  for(const step of ['picked-up','delivered']){
    const r=await fetch(`${base}/orders/${encodeURIComponent(sim.order_id)}/${step}`,{
     method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0456,lng:31.2341})
    })
@@ -132,6 +162,31 @@ test('unified Flutter courier flow syncs live with Admin Dashboard and Finance',
   }
   assert.equal(clearedState.wallet.due,0)
   assert.equal(clearedState.wallet.pending_settlement,null)
+
+  // 9. Verify Dev Console: create staff user -> login -> reset operations keeps riders/restaurants/staff
+  const devHeaders={Authorization:'Bearer owner-dev-token-12345678901234567890','Content-Type':'application/json'}
+  const addStaffRes=await fetch(base+'/api/dev-console/staff',{
+   method:'POST',headers:devHeaders,body:JSON.stringify({staffId:'ops_ali',password:'pass1234',role:'operations-manager'})
+  })
+  assert.equal(addStaffRes.status,200)
+
+  const staffLoginRes=await fetch(base+'/api/admin/auth/login',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({staffId:'ops_ali',password:'pass1234',deviceId:'dev-test-1'})
+  })
+  assert.equal(staffLoginRes.status,200)
+
+  const resetRes=await fetch(base+'/api/dev-console/reset',{
+   method:'POST',headers:devHeaders,body:JSON.stringify({mode:'operations'})
+  })
+  assert.equal(resetRes.status,200)
+
+  const overviewRes=await (await fetch(base+'/api/dev-console/overview',{headers:devHeaders})).json() as {
+   stats:{orders:number;riders:number;restaurants:number};staffAccounts:{id:string}[]
+  }
+  assert.equal(overviewRes.stats.orders,0)
+  assert.ok(overviewRes.stats.riders>=1)
+  assert.ok(overviewRes.stats.restaurants>=1)
+  assert.ok(overviewRes.staffAccounts.some(a=>a.id==='ops_ali'))
 
   ws.close()
  }finally{

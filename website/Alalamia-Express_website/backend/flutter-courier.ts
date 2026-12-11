@@ -80,7 +80,8 @@ function mapOrder(state:FlutterStore,order:Order,deps:FlutterBridgeDeps,includeC
 
  return {
   id:order.id,
-  code:shortCode(order.id),
+  code:order.pickupCode??shortCode(order.id),
+  pickup_verified:Boolean(order.pickupVerifiedAt),
   status,
   restaurant:rest?{
    id:rest.id,
@@ -273,6 +274,7 @@ export function attachFlutterWebSocket(deps:FlutterBridgeDeps){
     offer:snapshot?.offer?.id??null,
     active:snapshot?.active_order?.id??null,
     activeStatus:snapshot?.active_order?.status??null,
+    pickupVerified:snapshot?.active_order?.pickup_verified??false,
     due:snapshot?.wallet?.due??0,
     limit:snapshot?.wallet?.limit??0,
     pending:snapshot?.wallet?.pending_settlement?.id??null,
@@ -684,6 +686,11 @@ export async function handleFlutterRequest(req:IncomingMessage,res:ServerRespons
     }else if(action==='picked-up'){
      if(order.status!=='assigned'){
       sendJson(res,409,{error:'الحالة الحالية لا تسمح بهذه الخطوة'})
+      return true
+     }
+     if(!order.pickupVerifiedAt){
+      const expected=order.pickupCode??shortCode(order.id)
+      sendJson(res,409,{error:`لازم المطعم يدخّل كود الاستلام (${expected}) عنده الأول لتأكيد الأمان`})
       return true
      }
      const geoErr=checkNear(rest?.position,300,'لازم تكون جوه نطاق المطعم علشان تسجل الاستلام')
