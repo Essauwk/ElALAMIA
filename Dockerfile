@@ -1,17 +1,17 @@
 # Stage 1: Build Admin Dashboard & Restaurant Portal
 FROM node:24-bookworm-slim AS builder
 WORKDIR /app
-COPY website/Alalamia-Express_website/package.json website/Alalamia-Express_website/package-lock.json ./
+COPY website/Alalamia-Express_website/package.json ./
 COPY website/Alalamia-Express_website/admin-dashboard/package.json admin-dashboard/package.json
 COPY website/Alalamia-Express_website/restaurant-dashboard/package.json restaurant-dashboard/package.json
 RUN npm install --no-audit
 COPY website/Alalamia-Express_website/ ./
-RUN npm run build
+RUN mkdir -p /app/public && npm run build
 
 # Stage 2: Lightweight Production Runtime (Backend + Static Dashboards + APK Download)
 FROM node:24-bookworm-slim
 WORKDIR /app
-COPY website/Alalamia-Express_website/package.json website/Alalamia-Express_website/package-lock.json ./
+COPY website/Alalamia-Express_website/package.json ./
 COPY website/Alalamia-Express_website/admin-dashboard/package.json admin-dashboard/package.json
 COPY website/Alalamia-Express_website/restaurant-dashboard/package.json restaurant-dashboard/package.json
 RUN npm install --omit=dev --no-audit && mkdir -p /app/runtime /app/public && chown -R node:node /app/runtime /app/public
