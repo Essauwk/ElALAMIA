@@ -27,7 +27,7 @@ import {attachFlutterWebSocket,handleFlutterRequest,type DevOptions,type Flutter
 import {handleStaticSite} from './static-site.ts'
 
 type Data=Record<string,unknown>
-type Store=State & {codes:Record<string,string>;mobileAuth?:MobileAuth;mobileActions?:{riderId:string;key:string;fingerprint:string;at:number}[];
+type Store=State & {codes:Record<string,string>;mobileAuth?:MobileAuth;restaurantAuth?:MobileAuth;mobileActions?:{riderId:string;key:string;fingerprint:string;at:number}[];
  staffAuth?:MobileAuth;staffAccounts?:{id:string;role:StaffRole}[];securityAudit?:{actor:string;action:string;reference:string;at:number}[];
  offerPushAcks?:{id:string;expiresAt:number}[];devOptions?:DevOptions}
 const root=process.env.ALALAMIA_DATA_DIR??'.runtime'
@@ -241,6 +241,9 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
    if(formattedAddress.length>300)throw Error('Address must be 300 characters or fewer')
    const previous=s.restaurants.find(shop=>shop.id===base.id)
    const phone=typeof d.phone==='string'?d.phone.trim()||undefined:previous?.phone
+   const rawUsername=typeof d.username==='string'?d.username.trim().toLowerCase():previous?.username
+   const username=rawUsername||undefined
+   if(username&&s.restaurants.some(shop=>shop.id!==base.id&&(shop.username?.toLowerCase()===username||shop.id.toLowerCase()===username)))throw Error('اسم المستخدم مستخدم لمطعم آخر بالفعل')
    let logo=previous?.logo
    if(typeof d.logo==='string'){
     const trimmed=d.logo.trim()
@@ -248,7 +251,7 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
     else if(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)&&trimmed.length<=400_000)logo=trimmed
     else throw Error('Invalid restaurant logo image')
    }
-   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(logo?{logo}:{})})
+   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(username?{username}:{}),...(logo?{logo}:{})})
    s.codes[base.id]??=randomUUID()
   }
  }else if(r==='zones'){
@@ -817,6 +820,15 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
      auth.credentials.push({riderId:savedRider.id,password:hashed})
     }
    }
+   if(resource==='restaurants'&&(method==='POST'||method==='PUT')&&typeof data.password==='string'&&data.password.trim()){
+    const savedRest=id?next.restaurants.find(r=>r.id===id):next.restaurants.at(-1)
+    if(savedRest){
+     const hashed=await hashPassword(data.password.trim(),4)
+     const auth=next.restaurantAuth??=emptyMobileAuth()
+     auth.credentials=auth.credentials.filter(row=>row.riderId!==savedRest.id)
+     auth.credentials.push({riderId:savedRest.id,password:hashed})
+    }
+   }
    if(resource!=='tracking')auditChange(next,actor,method+' '+resource,id??resource)
    refreshTracking(next,now);tick(next,now);await save(next);publish()
    return send(200,{ok:true})
@@ -947,6 +959,19 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    if(!found)throw new HttpError(404,'Restaurant unavailable')
    return send(200,{id:found.id,name:found.name,logo:found.logo??null})
   }
+  if(method==='POST'&&resource==='login'){
+   const body=await parse(req)
+   const u=str(body,'username').toLowerCase()
+   const p=str(body,'password')
+   const found=state.restaurants.find(r=>(r.username&&r.username.toLowerCase()===u)||r.id.toLowerCase()===u)
+   const cred=found?state.restaurantAuth?.credentials.find(c=>c.riderId===found.id):undefined
+   if(!found||!cred?.password||!await validPassword(p,cred.password)){
+    throw new HttpError(401,'اسم المستخدم أو كلمة المرور غير صحيحة')
+   }
+   const restToken=state.codes[found.id]
+   if(!restToken)throw new HttpError(401,'رمز دخول المطعم غير مفعل')
+   return send(200,{token:restToken,restaurant:found})
+  }
   const restaurant=tenant(token)
   if(!restaurant)throw new HttpError(401,'Valid restaurant access code required')
   const data=method==='POST'?await parse(req):{}
@@ -972,6 +997,8 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    const name=clean('name')
    const itemsText=clean('itemsText')
    const orderNoteTotal=clean('total')
+   const orderTotalNum=orderNoteTotal?Number(orderNoteTotal):undefined
+   const validOrderTotal=orderTotalNum!==undefined&&Number.isFinite(orderTotalNum)&&orderTotalNum>0?orderTotalNum:undefined
    const resolved=await resolveCustomerLocation(clean('mapsLink'),clean('coordinates'),address)
    const now=Date.now()
    const baseRule=pickRule(state,restaurant.id,now,true)!
@@ -992,7 +1019,8 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
      customerAddress:address,
      itemsText:itemsText??(orderNoteTotal?`قيمة الأوردر (للمعلومية): ${orderNoteTotal} ج`:undefined),
      mapsLink:resolved.mapsLink,
-     customerLocation:resolved.location
+     customerLocation:resolved.location,
+     orderTotal:validOrderTotal
     },
     // Alalamia Express tracks ONLY the delivery fee in courier wallet & company accounting
     finance:{rule:customRule,codMinor:feeMinor}
@@ -1066,13 +1094,16 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
      const baseRule=created.finance?.rule??pickRule(next,restaurant.id,Date.now(),true)!
      // Alalamia Express tracks ONLY the delivery fee in courier wallet & company accounting
      created.finance={rule:{...baseRule,feeMinor,synthetic:false},codMinor:feeMinor}
+     const rawTotalNum=clean('total')?Number(clean('total')):undefined
+     const validOrderTotal=rawTotalNum!==undefined&&Number.isFinite(rawTotalNum)&&rawTotalNum>0?rawTotalNum:undefined
      created.details={
       customerName:fields.name??undefined,
       customerPhone:fields.phone??undefined,
       customerAddress:fields.address??undefined,
       itemsText:clean('itemsText')??undefined,
       mapsLink:resolved.mapsLink,
-      customerLocation:resolved.location
+      customerLocation:resolved.location,
+      orderTotal:validOrderTotal
      }
      saveCustomer(next,restaurant.id,{name:fields.name??undefined,phone:fields.phone??undefined,address:fields.address??undefined,mapsLink:resolved.mapsLink,location:resolved.location},Date.now())
     }
@@ -1102,7 +1133,10 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    const [from,to]=dateRange(url)
    const restaurantJournal=(state.finance?.journal??[]).filter(entry=>entry.restaurantId===restaurant.id&&entry.at<to)
    const rows=restaurantJournal.filter(entry=>entry.at>=from)
-    .map(({id,at,reference,kind,lines})=>({id,at,reference,kind,lines:lines.filter(line=>line.account==='restaurant_payable'||line.account==='restaurant_receivable')}))
+    .map(({id,at,reference,kind,lines})=>{
+     const ord=state.orders.find(o=>o.id===reference&&o.restaurantId===restaurant.id)
+     return {id,at,reference,kind,orderTotal:ord?.details?.orderTotal,customerName:ord?.details?.customerName,lines:lines.filter(line=>line.account==='restaurant_payable'||line.account==='restaurant_receivable')}
+    })
    const format=url.searchParams.get('format')
    const balances=(through:number)=>{
     const journal=restaurantJournal.filter(entry=>entry.at<through)

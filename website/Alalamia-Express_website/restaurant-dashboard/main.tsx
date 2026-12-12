@@ -18,6 +18,9 @@ const statuses={queued:['Waiting for a rider','بانتظار مندوب'],offer
 
 function Portal(){
  const [token,setToken]=useState(()=>sessionStorage.getItem('alalamia.restaurant')??'')
+ const [loginMode,setLoginMode]=useState<'password'|'code'>('password')
+ const [username,setUsername]=useState('')
+ const [password,setPassword]=useState('')
  const [code,setCode]=useState('')
  const [session,setSession]=useState<Restaurant>()
  const [brand,setBrand]=useState<{name?:string;logo?:string}>(()=>{
@@ -177,10 +180,16 @@ function Portal(){
   e.preventDefault()
   setBusy(true);setError('')
   try{
-   const value=code.trim()
-   const shop=await api<Restaurant>('restaurant/session',{headers:{Authorization:'Bearer '+value}})
-   sessionStorage.setItem('alalamia.restaurant',value)
-   setSession(shop);setToken(value);setCode('')
+   if(loginMode==='password'){
+    const res=await api<{token:string;restaurant:Restaurant}>('restaurant/login',json({username:username.trim(),password}))
+    sessionStorage.setItem('alalamia.restaurant',res.token)
+    setSession(res.restaurant);setToken(res.token);setPassword('')
+   }else{
+    const value=code.trim()
+    const shop=await api<Restaurant>('restaurant/session',{headers:{Authorization:'Bearer '+value}})
+    sessionStorage.setItem('alalamia.restaurant',value)
+    setSession(shop);setToken(value);setCode('')
+   }
   }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
 
@@ -365,8 +374,17 @@ function Portal(){
       {brand.name&&<p className="muted small" style={{textAlign:'center',marginTop:6}}>{brand.name}</p>}
      </div>
      <h1 style={{textAlign:'center'}}>{t('Restaurant sign-in','دخول المطعم')}</h1>
+     <div className="line" style={{justifyContent:'center',gap:8}}>
+      <button type="button" className={'btn '+(loginMode==='password'?'primary':'')} onClick={()=>{setLoginMode('password');setError('')}}>{t('Username & Password','اسم المستخدم وكلمة المرور')}</button>
+      <button type="button" className={'btn '+(loginMode==='code'?'primary':'')} onClick={()=>{setLoginMode('code');setError('')}}>{t('Access Code','رمز الدخول')}</button>
+     </div>
      <form className="stack" onSubmit={login}>
-      <label>{t('Access code','رمز الدخول')}<input required type="password" value={code} onChange={e=>setCode(e.target.value)} autoComplete="off"/></label>
+      {loginMode==='password'?<>
+       <label>{t('Username','اسم المستخدم')}<input required dir="ltr" value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" placeholder="مثال: essa_rest"/></label>
+       <label>{t('Password','كلمة المرور')}<input required dir="ltr" type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password"/></label>
+      </>:
+       <label>{t('Access code','رمز الدخول')}<input required dir="ltr" type="password" value={code} onChange={e=>setCode(e.target.value)} autoComplete="off"/></label>
+      }
       <button className="btn primary" disabled={busy}>{t('Sign in','دخول')}</button>
      </form>
     </section>

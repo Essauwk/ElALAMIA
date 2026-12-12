@@ -3,7 +3,7 @@ import {Download,RefreshCw,Wallet,ArrowDownLeft,ArrowUpRight,Scale} from 'lucide
 import {api,money} from '../shared/api'
 import type {JournalLine} from '../shared/finance'
 
-type Row={id:string;at:number;reference:string;kind?:string;lines:JournalLine[]}
+type Row={id:string;at:number;reference:string;kind?:string;orderTotal?:number;customerName?:string;lines:JournalLine[]}
 type Balances={receivableMinor:number;payableMinor:number}
 type AccountStatement={rows:Row[];opening:Balances;closing:Balances}
 
@@ -55,13 +55,11 @@ export function Statement({token,arabic}:{token:string;arabic:boolean}){
   }catch{setError(true)}
  }
 
- const payable=(statement?.closing.payableMinor??0)/100
  const receivable=(statement?.closing.receivableMinor??0)/100
- const net=payable-receivable
  const kindText=(kind?:string)=>kind&&kindLabels[kind]?kindLabels[kind][arabic?1:0]:(kind??t('Transaction','حركة مالية'))
 
  // Consolidate cash collection & delivery fee rows for the same Order into a single clean row
- type ConsolidatedRow={id:string;at:number;reference:string;label:string;tone:string;payAmt:number;recAmt:number}
+ type ConsolidatedRow={id:string;at:number;reference:string;customerName?:string;label:string;tone:string;orderAmt:number;feeAmt:number;payAmt:number}
  const grouped:ConsolidatedRow[]=[]
  const byRef=new Map<string,ConsolidatedRow>()
  for(const row of (statement?.rows??[])){
@@ -73,33 +71,38 @@ export function Statement({token,arabic}:{token:string;arabic:boolean}){
   const existing=isOrderRow?byRef.get(row.reference):undefined
   if(existing){
    existing.payAmt=Number((existing.payAmt+payAmt).toFixed(2))
-   existing.recAmt=Number((existing.recAmt+recAmt).toFixed(2))
+   existing.feeAmt=Number((existing.feeAmt+recAmt).toFixed(2))
+   if(row.orderTotal&&!existing.orderAmt)existing.orderAmt=row.orderTotal
+   if(row.customerName&&!existing.customerName)existing.customerName=row.customerName
    existing.at=Math.max(existing.at,row.at)
-   existing.label=t('Completed delivery','توصيل مكتمل (كاش + توصيل)')
+   existing.label=t('Completed order','طلب مكتمل')
    existing.tone='good'
   }else{
    const item:ConsolidatedRow={
     id:row.id,
     at:row.at,
     reference:row.reference,
-    label:kindText(row.kind),
-    tone:row.kind==='delivery'||row.kind==='collection'?'good':'',
-    payAmt,
-    recAmt
+    customerName:row.customerName,
+    label:isOrderRow?t('Completed order','طلب مكتمل'):kindText(row.kind),
+    tone:isOrderRow?'good':'',
+    orderAmt:row.orderTotal??0,
+    feeAmt:recAmt,
+    payAmt
    }
    grouped.push(item)
    if(isOrderRow)byRef.set(row.reference,item)
   }
  }
  grouped.sort((a,b)=>b.at-a.at)
+ const totalOrdersValue=grouped.reduce((sum,r)=>sum+r.orderAmt,0)
 
  return <section className="panel stack statement-panel">
   <div className="line spread" style={{flexWrap:'wrap',gap:12}}>
    <div className="line">
     <span style={{width:40,height:40,borderRadius:12,background:'#eef4ff',color:'#1558d6',display:'grid',placeItems:'center'}}><Wallet size={20}/></span>
     <div>
-     <h2>{t('Account Statement & Balances','كشف الحساب والمستحقات')}</h2>
-     <p className="muted small">{t('Live financial summary of collected cash and delivery fees','ملخص مالي منظم لكل طلب — الكاش المحصّل ورسوم التوصيل في سطر واحد')}</p>
+     <h2>{t('Account Statement & Orders Log','كشف الحساب وسجل الأوردرات')}</h2>
+     <p className="muted small">{t('Order value and delivery fee together in one row per order','قيمة الأوردر وسعر التوصيل معاً في سطر واحد لكل طلب')}</p>
     </div>
    </div>
    <div className="line" style={{flexWrap:'wrap',gap:8}}>
@@ -118,16 +121,16 @@ export function Statement({token,arabic}:{token:string;arabic:boolean}){
 
   <div className="statement-kpis">
    <article className="kpi-card kpi-good" style={{background:'linear-gradient(135deg,#f0fdf4,#ffffff)',border:'1px solid #bbf7d0',borderInlineStart:'4px solid #16a34a'}}>
-    <div className="line spread"><span className="small muted">{t('Collected cash','إجمالي التحصيل (كاش)')}</span><ArrowDownLeft size={18} color="#16a34a"/></div>
-    <strong style={{fontSize:'1.45rem',color:'#15803d'}}>{money(payable,locale)}</strong>
+    <div className="line spread"><span className="small muted">{t('Orders value','إجمالي قيمة الأوردرات')}</span><ArrowDownLeft size={18} color="#16a34a"/></div>
+    <strong style={{fontSize:'1.45rem',color:'#15803d'}}>{money(totalOrdersValue,locale)}</strong>
    </article>
    <article className="kpi-card kpi-warn" style={{background:'linear-gradient(135deg,#fffbeb,#ffffff)',border:'1px solid #fde68a',borderInlineStart:'4px solid #d97706'}}>
     <div className="line spread"><span className="small muted">{t('Delivery fees','إجمالي رسوم التوصيل')}</span><ArrowUpRight size={18} color="#d97706"/></div>
     <strong style={{fontSize:'1.45rem',color:'#b45309'}}>{money(receivable,locale)}</strong>
    </article>
    <article className="kpi-card kpi-net" style={{background:'linear-gradient(135deg,#eff6ff,#ffffff)',border:'1px solid #bfdbfe',borderInlineStart:'4px solid #1558d6'}}>
-    <div className="line spread"><span className="small muted">{t('Net balance','صافي المستحق للمطعم')}</span><Scale size={18} color="#1558d6"/></div>
-    <strong style={{fontSize:'1.45rem',color:'#1d4ed8'}}>{money(net,locale)}</strong>
+    <div className="line spread"><span className="small muted">{t('Total with delivery','الإجمالي شامل التوصيل')}</span><Scale size={18} color="#1558d6"/></div>
+    <strong style={{fontSize:'1.45rem',color:'#1d4ed8'}}>{money(totalOrdersValue+receivable,locale)}</strong>
    </article>
   </div>
 
@@ -136,23 +139,28 @@ export function Statement({token,arabic}:{token:string;arabic:boolean}){
     <thead style={{background:'#f8fafc'}}>
      <tr>
       <th>{t('Date','التاريخ')}</th>
-      <th>{t('Order / Ref','الطلب / المرجع')}</th>
-      <th>{t('Type','الحالة')}</th>
-      <th>{t('Collected','المحصّل')}</th>
-      <th>{t('Delivery fee','رسوم التوصيل')}</th>
-      <th>{t('Net','الصافي')}</th>
+      <th>{t('Order / Customer','الطلب / العميل')}</th>
+      <th>{t('Status','الحالة')}</th>
+      <th>{t('Order value','قيمة الأوردر')}</th>
+      <th>{t('Delivery fee','سعر التوصيل')}</th>
+      <th>{t('Total','الإجمالي')}</th>
      </tr>
     </thead>
     <tbody>
      {grouped.map(row=>{
-      const rowNet=Number((row.payAmt-row.recAmt).toFixed(2))
+      const grand=Number((row.orderAmt+row.feeAmt).toFixed(2))
       return <tr key={row.id}>
        <td className="small muted">{new Date(row.at).toLocaleString(locale,{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Cairo'})}</td>
-       <td><code dir="ltr" style={{background:'#f1f5f9',padding:'3px 8px',borderRadius:7,fontWeight:700,fontSize:'.82rem'}}>{row.reference.slice(0,16)}</code></td>
+       <td>
+        <div className="stack" style={{gap:2}}>
+         <code dir="ltr" style={{background:'#f1f5f9',padding:'2px 7px',borderRadius:6,fontWeight:700,fontSize:'.8rem',width:'fit-content'}}>{row.reference.slice(0,16)}</code>
+         {row.customerName&&<span className="small muted">{row.customerName}</span>}
+        </div>
+       </td>
        <td><span className={'badge '+row.tone}>{row.label}</span></td>
-       <td style={{fontWeight:800,color:row.payAmt>0?'#15803d':undefined}}>{row.payAmt!==0?money(row.payAmt,locale):'—'}</td>
-       <td style={{fontWeight:800,color:row.recAmt>0?'#b45309':undefined}}>{row.recAmt!==0?money(row.recAmt,locale):'—'}</td>
-       <td style={{fontWeight:900,color:rowNet>0?'#1d4ed8':rowNet<0?'#dc2626':'#64748b'}}>{money(rowNet,locale)}</td>
+       <td style={{fontWeight:800,color:row.orderAmt>0?'#15803d':'#94a3b8'}}>{row.orderAmt>0?money(row.orderAmt,locale):'—'}</td>
+       <td style={{fontWeight:800,color:row.feeAmt>0?'#b45309':'#94a3b8'}}>{row.feeAmt!==0?money(row.feeAmt,locale):'—'}</td>
+       <td style={{fontWeight:900,color:'#1d4ed8'}}>{grand>0?money(grand,locale):'—'}</td>
       </tr>
      })}
     </tbody>
