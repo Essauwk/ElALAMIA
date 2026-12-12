@@ -156,11 +156,11 @@ th{color:#94a3b8;font-weight:700;font-size:.82rem}
  <div id="alertBox" class="msg hidden"></div>
 
  <section id="loginCard" class="card" style="max-width:460px;margin:30px auto;width:100%">
-  <h2>🔐 دخول المطور (Owner Token)</h2>
+  <h2>🔐 دخول المطور (Developer Console)</h2>
   <p class="muted">هذه الصفحة خاصة بالمطور فقط وغير مربوطة بالصفحات العامة.</p>
   <form onsubmit="login(event)" style="display:grid;gap:12px">
-   <label>Owner Access Token
-    <input id="tokenInput" type="password" dir="ltr" required placeholder="alalamia_owner_..." autocomplete="off">
+   <label>كلمة مرور المطور (Password)
+    <input id="tokenInput" type="password" dir="ltr" required placeholder="أدخل كلمة مرور المطور" autocomplete="off">
    </label>
    <button class="btn btn-primary" type="submit">دخول لوحة المطور</button>
   </form>
@@ -263,7 +263,7 @@ async function login(e){
   sessionStorage.setItem('alalamia.dev.token',token);
  }catch(err){
   token='';
-  showMsg('توكن غير صحيح أو لا يملك صلاحية Owner: '+err.message,false);
+  showMsg('كلمة مرور المطور غير صحيحة: '+err.message,false);
  }
 }
 
