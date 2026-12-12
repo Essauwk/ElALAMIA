@@ -60,16 +60,49 @@ export function Statement({token,arabic}:{token:string;arabic:boolean}){
  const net=payable-receivable
  const kindText=(kind?:string)=>kind&&kindLabels[kind]?kindLabels[kind][arabic?1:0]:(kind??t('Transaction','حركة مالية'))
 
+ // Consolidate cash collection & delivery fee rows for the same Order into a single clean row
+ type ConsolidatedRow={id:string;at:number;reference:string;label:string;tone:string;payAmt:number;recAmt:number}
+ const grouped:ConsolidatedRow[]=[]
+ const byRef=new Map<string,ConsolidatedRow>()
+ for(const row of (statement?.rows??[])){
+  const payLine=row.lines.find(l=>l.account==='restaurant_payable')
+  const recLine=row.lines.find(l=>l.account==='restaurant_receivable')
+  const payAmt=payLine?-payLine.minor/100:0
+  const recAmt=recLine?recLine.minor/100:0
+  const isOrderRow=row.kind==='collection'||row.kind==='delivery'
+  const existing=isOrderRow?byRef.get(row.reference):undefined
+  if(existing){
+   existing.payAmt=Number((existing.payAmt+payAmt).toFixed(2))
+   existing.recAmt=Number((existing.recAmt+recAmt).toFixed(2))
+   existing.at=Math.max(existing.at,row.at)
+   existing.label=t('Completed delivery','توصيل مكتمل (كاش + توصيل)')
+   existing.tone='good'
+  }else{
+   const item:ConsolidatedRow={
+    id:row.id,
+    at:row.at,
+    reference:row.reference,
+    label:kindText(row.kind),
+    tone:row.kind==='delivery'||row.kind==='collection'?'good':'',
+    payAmt,
+    recAmt
+   }
+   grouped.push(item)
+   if(isOrderRow)byRef.set(row.reference,item)
+  }
+ }
+ grouped.sort((a,b)=>b.at-a.at)
+
  return <section className="panel stack statement-panel">
-  <div className="line spread">
+  <div className="line spread" style={{flexWrap:'wrap',gap:12}}>
    <div className="line">
-    <Wallet size={20}/>
+    <span style={{width:40,height:40,borderRadius:12,background:'#eef4ff',color:'#1558d6',display:'grid',placeItems:'center'}}><Wallet size={20}/></span>
     <div>
      <h2>{t('Account Statement & Balances','كشف الحساب والمستحقات')}</h2>
-     <p className="muted small">{t('Live financial summary of collected cash and delivery fees','ملخص مالي مباشر للكاش المحصّل ورسوم التوصيل')}</p>
+     <p className="muted small">{t('Live financial summary of collected cash and delivery fees','ملخص مالي منظم لكل طلب — الكاش المحصّل ورسوم التوصيل في سطر واحد')}</p>
     </div>
    </div>
-   <div className="line">
+   <div className="line" style={{flexWrap:'wrap',gap:8}}>
     <select aria-label={t('Period','الفترة')} value={range} onChange={event=>{setRange(event.target.value);setStatement(undefined)}}>
      <option value="1">{t('Past 24 hours','آخر ٢٤ ساعة')}</option>
      <option value="7">{t('Past 7 days','آخر ٧ أيام')}</option>
@@ -77,55 +110,54 @@ export function Statement({token,arabic}:{token:string;arabic:boolean}){
     </select>
     <button className="btn" onClick={()=>setRevision(value=>value+1)} title={t('Refresh','تحديث')}><RefreshCw size={15}/>{t('Refresh','تحديث')}</button>
     <button className="btn" onClick={()=>void download('csv')}><Download size={15}/>CSV</button>
-    <button className="btn" onClick={()=>void download('xlsx')}><Download size={15}/>Excel</button>
+    <button className="btn primary" onClick={()=>void download('xlsx')}><Download size={15}/>Excel</button>
    </div>
   </div>
 
   {error&&<p className="error" role="alert">{t('Statement unavailable','كشف الحساب غير متاح حالياً')}</p>}
 
   <div className="statement-kpis">
-   <article className="kpi-card kpi-good">
-    <div className="line spread"><span className="small muted">{t('Payable to restaurant','مستحق للمطعم (كاش محصّل)')}</span><ArrowDownLeft size={18}/></div>
-    <strong>{money(payable,locale)}</strong>
+   <article className="kpi-card kpi-good" style={{background:'linear-gradient(135deg,#f0fdf4,#ffffff)',border:'1px solid #bbf7d0',borderInlineStart:'4px solid #16a34a'}}>
+    <div className="line spread"><span className="small muted">{t('Collected cash','إجمالي التحصيل (كاش)')}</span><ArrowDownLeft size={18} color="#16a34a"/></div>
+    <strong style={{fontSize:'1.45rem',color:'#15803d'}}>{money(payable,locale)}</strong>
    </article>
-   <article className="kpi-card kpi-warn">
-    <div className="line spread"><span className="small muted">{t('Delivery fees due','مستحق على المطعم (رسوم توصيل)')}</span><ArrowUpRight size={18}/></div>
-    <strong>{money(receivable,locale)}</strong>
+   <article className="kpi-card kpi-warn" style={{background:'linear-gradient(135deg,#fffbeb,#ffffff)',border:'1px solid #fde68a',borderInlineStart:'4px solid #d97706'}}>
+    <div className="line spread"><span className="small muted">{t('Delivery fees','إجمالي رسوم التوصيل')}</span><ArrowUpRight size={18} color="#d97706"/></div>
+    <strong style={{fontSize:'1.45rem',color:'#b45309'}}>{money(receivable,locale)}</strong>
    </article>
-   <article className="kpi-card kpi-net">
-    <div className="line spread"><span className="small muted">{t('Net balance','صافي المستحق للمطعم')}</span><Scale size={18}/></div>
-    <strong>{money(net,locale)}</strong>
+   <article className="kpi-card kpi-net" style={{background:'linear-gradient(135deg,#eff6ff,#ffffff)',border:'1px solid #bfdbfe',borderInlineStart:'4px solid #1558d6'}}>
+    <div className="line spread"><span className="small muted">{t('Net balance','صافي المستحق للمطعم')}</span><Scale size={18} color="#1558d6"/></div>
+    <strong style={{fontSize:'1.45rem',color:'#1d4ed8'}}>{money(net,locale)}</strong>
    </article>
   </div>
 
-  <div className="table-scroll">
+  <div className="table-scroll" style={{border:'1px solid #e2e8f0',borderRadius:14,overflow:'hidden'}}>
    <table>
-    <thead>
+    <thead style={{background:'#f8fafc'}}>
      <tr>
       <th>{t('Date','التاريخ')}</th>
-      <th>{t('Reference','المرجع / الطلب')}</th>
-      <th>{t('Movement','نوع الحركة')}</th>
-      <th>{t('For restaurant','مستحق للمطعم')}</th>
-      <th>{t('Fees / Due','مستحق على المطعم')}</th>
+      <th>{t('Order / Ref','الطلب / المرجع')}</th>
+      <th>{t('Type','الحالة')}</th>
+      <th>{t('Collected','المحصّل')}</th>
+      <th>{t('Delivery fee','رسوم التوصيل')}</th>
+      <th>{t('Net','الصافي')}</th>
      </tr>
     </thead>
     <tbody>
-     {statement&&statement.rows.slice().reverse().map(row=>{
-      const payLine=row.lines.find(l=>l.account==='restaurant_payable')
-      const recLine=row.lines.find(l=>l.account==='restaurant_receivable')
-      const payAmt=payLine?-payLine.minor/100:0
-      const recAmt=recLine?recLine.minor/100:0
+     {grouped.map(row=>{
+      const rowNet=Number((row.payAmt-row.recAmt).toFixed(2))
       return <tr key={row.id}>
-       <td>{new Date(row.at).toLocaleString(locale,{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Cairo'})}</td>
-       <td><code dir="ltr">{row.reference.slice(0,18)}</code></td>
-       <td><span className="badge">{kindText(row.kind)}</span></td>
-       <td className={payAmt>0?'amt-good':payAmt<0?'amt-muted':''}>{payAmt!==0?money(payAmt,locale):'—'}</td>
-       <td className={recAmt>0?'amt-warn':recAmt<0?'amt-muted':''}>{recAmt!==0?money(recAmt,locale):'—'}</td>
+       <td className="small muted">{new Date(row.at).toLocaleString(locale,{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Cairo'})}</td>
+       <td><code dir="ltr" style={{background:'#f1f5f9',padding:'3px 8px',borderRadius:7,fontWeight:700,fontSize:'.82rem'}}>{row.reference.slice(0,16)}</code></td>
+       <td><span className={'badge '+row.tone}>{row.label}</span></td>
+       <td style={{fontWeight:800,color:row.payAmt>0?'#15803d':undefined}}>{row.payAmt!==0?money(row.payAmt,locale):'—'}</td>
+       <td style={{fontWeight:800,color:row.recAmt>0?'#b45309':undefined}}>{row.recAmt!==0?money(row.recAmt,locale):'—'}</td>
+       <td style={{fontWeight:900,color:rowNet>0?'#1d4ed8':rowNet<0?'#dc2626':'#64748b'}}>{money(rowNet,locale)}</td>
       </tr>
      })}
     </tbody>
    </table>
-   {(!statement||statement.rows.length===0)&&<p className="empty">{t('No posted financial movements in this period.','لا توجد حركات مالية مسجلة في هذه الفترة بعد.')}</p>}
+   {(!statement||grouped.length===0)&&<p className="empty">{t('No posted financial movements in this period.','لا توجد حركات مالية مسجلة في هذه الفترة بعد.')}</p>}
   </div>
  </section>
 }

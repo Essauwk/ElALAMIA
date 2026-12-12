@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Bike,ReceiptText,UploadCloud,PackageCheck,CheckCircle2,ScanLine,PenLine,MapPin} from 'lucide-react'
 import {api,json} from '../shared/api'
 import type {CustomerRecord,Order,Restaurant,RestaurantTracking} from '../shared/model'
-import {TrackingMap,type MapMarker} from '../shared/TrackingMap'
+import {TrackingMap,type MapMarker,type MapRoute} from '../shared/TrackingMap'
 import {useLive} from '../shared/realtime'
 import {Statement} from './Statement'
 import '../shared/style.css'
@@ -297,6 +297,17 @@ function Portal(){
  const waiting=(tracking?.orders.find(o=>o.id===requestedOrder)?.status??orders.find(o=>o.id===requestedOrder)?.status)==='queued'
  const markers:MapMarker[]=tracking?[{id:tracking.restaurant.id,point:tracking.restaurant.position,label:tracking.restaurant.name,kind:'restaurant',color:'#7c3aed'}]:[]
  if(order?.location)markers.push({id:order.id,point:order.location,label:order.riderName??t('Assigned rider','المندوب المعيّن'),kind:'rider',color:'#2172ed'})
+ if(order?.customerLocation)markers.push({id:order.id+'-cust',point:order.customerLocation,label:order.customerName||t('Customer','العميل'),kind:'customer',color:'#059669'})
+ let route:MapRoute|undefined
+ if(tracking&&order){
+  if(order.status==='picked_up'&&order.customerLocation){
+   route={from:order.location??tracking.restaurant.position,to:order.customerLocation,color:'#059669'}
+  }else if(order.status==='assigned'&&order.location){
+   route={from:order.location,to:tracking.restaurant.position,color:'#2172ed'}
+  }else if(order.customerLocation){
+   route={from:tracking.restaurant.position,to:order.customerLocation,color:'#7c3aed'}
+  }
+ }
 
  const orderFieldsForm=(
   <form className="ocr-form stack" onSubmit={submitOrder}>
@@ -422,7 +433,7 @@ function Portal(){
      {tracking&&<section className="panel stack">
       <div className="line spread"><h2>{t('Live Order Tracking','متابعة الطلب المباشرة')}</h2></div>
       {!!tracking.orders.length&&<label>{t('Tracked order','الطلب المتابَع')}<select value={order?.id??''} onChange={e=>setSelectedOrder(e.target.value)}>{[...tracking.orders].reverse().map(item=><option key={item.id} value={item.id}>{item.id}</option>)}</select></label>}
-      <TrackingMap markers={markers} label="Restaurant and assigned rider locations" simulationLabel="Live map"/>
+      <TrackingMap markers={markers} route={route} label="Restaurant, rider and customer route map" simulationLabel="Live map"/>
       {order&&<div className="line spread"><span className="badge">{order.approaching?t('Rider approaching','المندوب يقترب'):statusLabel(order.status)}</span>{order.riderName&&<strong>{order.riderName}</strong>}{order.status==='assigned'&&order.arrivalAt&&<span className="small">{t('ETA','الوصول المتوقع')} · {new Date(order.arrivalAt).toLocaleTimeString(arabic?'ar-EG':'en-EG',{timeZone:'Africa/Cairo'})}</span>}</div>}
       {order&&order.status==='assigned'&&(
        order.pickupVerifiedAt

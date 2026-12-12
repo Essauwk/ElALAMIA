@@ -18,7 +18,7 @@ export type Order=BaseOrder & {returnTrip?:ReturnTrip;details?:OrderDetails}
 export type Notice={id:string;kind:'waiting_rider'|'late_pickup'|'late_delivery'|'wallet_limit'|'receipt_review'|'settlement_pending'|'settlement_approved'|'finance_unconfigured'|'finance_pending';at:number;reference:string;riderId?:string}
 export type CustomerRecord={id:string;restaurantId:string;name:string;phone:string;address:string;mapsLink?:string;location?:Coordinate;orderCount:number;lastOrderAt:number;createdAt:number}
 export type State={finance?:FinanceState;receiptRequests?:{restaurantId:string;receiptId:string;created:number}[];notices?:Notice[];noticeReadThrough?:number;riders:Rider[];restaurants:Restaurant[];zones:Zone[];shifts:Shift[];entries:Entry[];orders:Order[];trackingEvents?:TrackingEvent[];customers?:CustomerRecord[]}
-export type RestaurantTracking={restaurant:Restaurant;orders:(Pick<Order,'id'|'status'|'arrivalAt'|'pickupVerifiedAt'> & {riderName?:string;approaching?:boolean;location?:Location})[]}
+export type RestaurantTracking={restaurant:Restaurant;orders:(Pick<Order,'id'|'status'|'arrivalAt'|'pickupVerifiedAt'> & {riderName?:string;approaching?:boolean;location?:Location;customerLocation?:Coordinate;customerName?:string;customerAddress?:string})[]}
 export const wallet=(state:State,id:string)=>state.entries.filter(e=>e.kind==='wallet'&&e.riderId===id).reduce((sum,e)=>sum+Math.round(e.amount*100),0)/100
 export function walletDetails(state:State,id:string){
  const rider=state.riders.find(r=>r.id===id)

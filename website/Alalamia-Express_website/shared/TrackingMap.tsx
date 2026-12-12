@@ -5,11 +5,13 @@ import {cairo} from './geo'
 import type {Coordinate} from './model'
 import './map.css'
 
-export type MapMarker={id:string;point:Coordinate;label:string;color:string;kind:'rider'|'restaurant'}
+export type MapMarker={id:string;point:Coordinate;label:string;color:string;kind:'rider'|'restaurant'|'customer'}
 type Boundary={id:string;path:Coordinate[];active:boolean}
+export type MapRoute={from:Coordinate;to:Coordinate;color?:string}
 type Props={
  markers:MapMarker[]
  zones?:Boundary[]
+ route?:MapRoute
  draft?:Coordinate[]
  onDraft?:(path:Coordinate[])=>void
  onMarker?:(id:string)=>void
@@ -23,10 +25,11 @@ export function loadGoogleMaps(){return Promise.resolve()}
 
 const storeSvg=`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg>`
 const bikeSvg=`<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`
+const userSvg=`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
 
-function pinIcon(color:string,kind:'rider'|'restaurant',label?:string){
+function pinIcon(color:string,kind:'rider'|'restaurant'|'customer',label?:string){
  const isRest=kind==='restaurant'
- const svg=isRest?storeSvg:bikeSvg
+ const svg=isRest?storeSvg:kind==='customer'?userSvg:bikeSvg
  const safeLabel=(label??'').replace(/[<>&"]/g,'')
  return L.divIcon({
   className:'osm-pin-wrap',
@@ -45,19 +48,21 @@ function vertexIcon(index:number){
  })
 }
 
-export function TrackingMap(props:Props){
- const {markers,zones,draft,picker,onMarker,label}=props
+ export function TrackingMap(props:Props){
+ const {markers,zones,route,draft,picker,onMarker,label}=props
  const host=useRef<HTMLDivElement>(null)
  const latest=useRef(props)
  latest.current=props
  const [map,setMap]=useState<L.Map>()
  const [satellite,setSatellite]=useState(false)
  const [locating,setLocating]=useState(false)
+ const [routeInfo,setRouteInfo]=useState<{km:string;mins:number}|null>(null)
  const [searchQuery,setSearchQuery]=useState('')
  const [suggestions,setSuggestions]=useState<{name:string;sub:string;lat:number;lng:number}[]>([])
  const tileLayer=useRef<L.TileLayer>(undefined)
  const markerLayer=useRef<L.LayerGroup>(undefined)
  const zoneLayer=useRef<L.LayerGroup>(undefined)
+ const routeLayer=useRef<L.LayerGroup>(undefined)
  const draftLayer=useRef<L.LayerGroup>(undefined)
  const pickerMarker=useRef<L.Marker>(undefined)
  const fittedOnce=useRef(false)
@@ -73,6 +78,7 @@ export function TrackingMap(props:Props){
   }).addTo(m)
   markerLayer.current=L.layerGroup().addTo(m)
   zoneLayer.current=L.layerGroup().addTo(m)
+  routeLayer.current=L.layerGroup().addTo(m)
   draftLayer.current=L.layerGroup().addTo(m)
   setMap(m)
   const resizeTimer=setTimeout(()=>m.invalidateSize(),200)
@@ -130,6 +136,32 @@ export function TrackingMap(props:Props){
    }).addTo(group)
   }
  },[map,zones])
+
+ // Render live driving route polyline via OSRM (with straight-line fallback)
+ const routeKey=route?`${route.from.lat.toFixed(4)},${route.from.lng.toFixed(4)}->${route.to.lat.toFixed(4)},${route.to.lng.toFixed(4)}:${route.color??''}`:''
+ useEffect(()=>{
+  if(!map||!routeLayer.current)return
+  const group=routeLayer.current
+  group.clearLayers()
+  if(!route){setRouteInfo(null);return}
+  const color=route.color??'#1558d6'
+  // Draw instant dashed fallback line while fetching real OSRM road route
+  const fallback=L.polyline([[route.from.lat,route.from.lng],[route.to.lat,route.to.lng]],{color,weight:4,opacity:0.6,dashArray:'8 8'}).addTo(group)
+  const abort=new AbortController()
+  const url=`https://router.project-osrm.org/route/v1/driving/${route.from.lng},${route.from.lat};${route.to.lng},${route.to.lat}?overview=full&geometries=geojson`
+  void fetch(url,{signal:abort.signal}).then(r=>r.json()).then((data:{routes?:{distance:number;duration:number;geometry:{coordinates:[number,number][]}}[]})=>{
+   if(abort.signal.aborted)return
+   const first=data.routes?.[0]
+   if(first?.geometry?.coordinates?.length){
+    group.removeLayer(fallback)
+    const latlngs=first.geometry.coordinates.map(([lng,lat])=>[lat,lng] as L.LatLngTuple)
+    L.polyline(latlngs,{color:'#ffffff',weight:8,opacity:0.85}).addTo(group)
+    L.polyline(latlngs,{color,weight:4.5,opacity:0.95}).addTo(group)
+    setRouteInfo({km:(first.distance/1000).toFixed(1),mins:Math.max(1,Math.round(first.duration/60))})
+   }
+  }).catch(()=>{/* keep dashed fallback */})
+  return()=>{abort.abort()}
+ },[map,routeKey])
 
  // Restaurant location picker (click or drag pin on real map)
  const picking=picker!==undefined
@@ -270,6 +302,7 @@ export function TrackingMap(props:Props){
     <button type="button" className="btn" style={{background:'#fff',boxShadow:'0 2px 8px rgba(0,0,0,.18)',padding:'6px 10px',fontSize:'.8rem'}} disabled={locating} onClick={locateMe}>{locating?'جاري التحديد…':'📍 موقعي'}</button>
     <button type="button" className="btn" style={{background:'#fff',boxShadow:'0 2px 8px rgba(0,0,0,.18)',padding:'6px 10px',fontSize:'.8rem'}} onClick={()=>setSatellite(v=>!v)}>{satellite?'خريطة الشوارع':'قمر صناعي'}</button>
    </div>
+   {routeInfo&&<div dir="rtl" style={{position:'absolute',bottom:12,left:12,zIndex:500,background:'rgba(13,32,71,.92)',color:'#fff',padding:'6px 12px',borderRadius:99,fontSize:'.8rem',fontWeight:800,boxShadow:'0 4px 12px rgba(0,0,0,.25)'}}>🛣️ المسافة: {routeInfo.km} كم · الوقت المتوقع: ~{routeInfo.mins} د</div>}
   </div>
  </div>
 }
