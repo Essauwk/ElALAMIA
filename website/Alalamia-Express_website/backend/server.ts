@@ -54,11 +54,16 @@ function allowedAdminOrigin(origin:string|undefined,host?:string){
  return false
 }
 let committing=false
+let writeQueue:Promise<void>=Promise.resolve()
 async function save(next:Store){
  if(!operations.healthy())throw new HttpError(503,'Operations database unavailable')
- if(committing)throw new HttpError(503,'Operations write in progress. Retry shortly.')
+ const previous=writeQueue
+ let release!:()=>void
+ writeQueue=new Promise<void>(resolve=>{release=resolve})
+ await previous
  committing=true
  try{
+  if(!operations.healthy())throw new HttpError(503,'Operations database unavailable')
   deriveNotices(next,state,Date.now())
   const pending:unknown=operations.save(next)
   if(pending instanceof Promise)await pending
@@ -66,7 +71,10 @@ async function save(next:Store){
  }catch(error){
   if(!operations.healthy())throw new HttpError(503,'Operations database unavailable')
   throw error
- }finally{committing=false}
+ }finally{
+  committing=false
+  release()
+ }
 }
 function auditChange(next:Store,actor:string,action:string,reference:string){
  (next.securityAudit??=[]).push({actor,action,reference,at:Date.now()})
