@@ -69,7 +69,10 @@ function mapOrder(state:FlutterStore,order:Order,deps:FlutterBridgeDeps,includeC
  if(order.status==='assigned')status=order.arrivedRestaurantAt?'arrived_restaurant':'accepted'
  else if(order.status==='cancelled')status='failed'
 
- const expectedMinutes=order.estimate?Math.max(1,Math.round(order.estimate/60000)):20
+ const extraMins=rest?.extraDeliveryMinutes??0
+ const expectedMinutes=order.estimatedMinutes
+  ??(rest&&destCoord?Math.max(4,Math.round(((distance(rest.position,destCoord)*1.25)/1000/25)*60))+extraMins
+  :(order.estimate&&order.estimate>=180000?Math.round(order.estimate/60000):15+extraMins))
  const delayMinutes=order.actual!==undefined&&order.estimate!==undefined
   ?Number(((order.actual-order.estimate)/60000).toFixed(1))
   :null

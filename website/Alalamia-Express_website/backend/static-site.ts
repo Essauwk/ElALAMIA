@@ -566,6 +566,7 @@ function editRest(id){
   '<label>الكيلومترات الأساسية المشمولة<input id="es_bkm" type="number" min="0" step="0.5" value="'+(r.baseIncludedKm??3)+'"></label>'+
   '<label>سعر كل كيلو زيادة داخل الزون (ج)<input id="es_ekm" type="number" min="0" step="0.5" value="'+(r.extraKmFee??0)+'"></label>'+
   '<label>سعر كل كيلو خارج الزون (ج)<input id="es_okm" type="number" min="0" step="0.5" value="'+(r.outOfZoneKmFee??0)+'"></label>'+
+  '<label>دقائق إضافية لوقت التوصيل (Buffer)<input id="es_mins" type="number" min="0" step="1" value="'+(r.extraDeliveryMinutes??5)+'"></label>'+
   '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn btn-primary" type="submit">حفظ التعديلات</button><button class="btn btn-ghost" type="button" onclick="closeModal()">إلغاء</button></div>';
  f.onsubmit=async e=>{
   e.preventDefault();
@@ -579,7 +580,8 @@ function editRest(id){
     riderSharePercent:Number(document.getElementById('es_ri').value),
     baseIncludedKm:Number(document.getElementById('es_bkm').value),
     extraKmFee:Number(document.getElementById('es_ekm').value),
-    outOfZoneKmFee:Number(document.getElementById('es_okm').value)
+    outOfZoneKmFee:Number(document.getElementById('es_okm').value),
+    extraDeliveryMinutes:Number(document.getElementById('es_mins').value)
    })});
    closeModal();showMsg('تم تحديث بيانات المطعم ونسب التوصيل ✓',true);await loadAll();
   }catch(err){showMsg(err.message,false);}

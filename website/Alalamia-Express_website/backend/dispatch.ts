@@ -83,7 +83,9 @@ export function respond(state:State,order:Order,id:string,accept:boolean,now:num
   order.riderId=id
   order.acceptedAt=now
   order.arrivalAt=now+straightLineEta(rider.location!,restaurant.position)
-  order.estimate=order.arrivalAt-now
+  if(order.estimatedMinutes===undefined){
+   order.estimate=order.arrivalAt-now
+  }
   rider.available=false
   orderEvent(state,rider,order,'assigned',now)
  }
@@ -95,6 +97,20 @@ export function advance(state:State,order:Order,action:'pickup'|'deliver',now:nu
   order.status='picked_up'
   order.pickedUp=now
   order.pickupLocation=rider&&online(rider,now)?rider.location:undefined
+  const rest=state.restaurants.find(r=>r.id===order.restaurantId)
+  const extra=rest?.extraDeliveryMinutes??0
+  if(order.estimatedMinutes!==undefined){
+   order.estimate=order.estimatedMinutes*60000
+  }else if(rest&&order.details?.customerLocation){
+   const km=(distance(rest.position,order.details.customerLocation)*1.25)/1000
+   const mins=Math.max(4,Math.round((km/25)*60))+extra
+   order.estimatedMinutes=mins
+   order.estimate=mins*60000
+  }else if(order.estimate===undefined||order.estimate<180000){
+   const mins=15+extra
+   order.estimatedMinutes=mins
+   order.estimate=mins*60000
+  }
   if(rider)orderEvent(state,rider,order,'pickup',now)
  }else if(action==='deliver'&&order.status==='picked_up'&&order.pickedUp!==undefined&&!order.returnTrip){
   postDelivery(state,order,now)

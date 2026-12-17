@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -712,16 +713,37 @@ class _ActiveOrderView extends StatelessWidget {
   }
 }
 
-class _Countdown extends StatelessWidget {
+class _Countdown extends StatefulWidget {
   final J order;
   const _Countdown({required this.order});
+  @override
+  State<_Countdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends State<_Countdown> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.read<AppState>();
+    final order = widget.order;
     if (order['picked_up_at'] == null) return const SizedBox.shrink();
-    final end = DateTime.fromMillisecondsSinceEpoch(
-        (order['picked_up_at'] as num).toInt() + (((order['expected_minutes'] ?? 20) as num) * 60000).toInt());
+    final mins = ((order['expected_minutes'] ?? 15) as num).toInt().clamp(1, 300);
+    final end = DateTime.fromMillisecondsSinceEpoch((order['picked_up_at'] as num).toInt() + mins * 60000);
     final d = end.difference(s.serverNow);
     final late = d.isNegative;
     final a = d.abs();

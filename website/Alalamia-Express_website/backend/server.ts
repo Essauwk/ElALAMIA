@@ -268,6 +268,7 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
    const baseIncludedKm=parseNonNeg(d.baseIncludedKm,previous?.baseIncludedKm)
    const extraKmFee=parseNonNeg(d.extraKmFee,previous?.extraKmFee)
    const outOfZoneKmFee=parseNonNeg(d.outOfZoneKmFee,previous?.outOfZoneKmFee)
+   const extraDeliveryMinutes=parseNonNeg(d.extraDeliveryMinutes,previous?.extraDeliveryMinutes)
    let logo=previous?.logo
    if(typeof d.logo==='string'){
     const trimmed=d.logo.trim()
@@ -275,7 +276,7 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
     else if(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)&&trimmed.length<=400_000)logo=trimmed
     else throw Error('Invalid restaurant logo image')
    }
-   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(username?{username}:{}),...(visiblePassword?{visiblePassword}:{}),...(companySharePercent!==undefined?{companySharePercent}:{}),...(riderSharePercent!==undefined?{riderSharePercent}:{}),...(baseIncludedKm!==undefined?{baseIncludedKm}:{}),...(extraKmFee!==undefined?{extraKmFee}:{}),...(outOfZoneKmFee!==undefined?{outOfZoneKmFee}:{}),...(logo?{logo}:{})})
+   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(username?{username}:{}),...(visiblePassword?{visiblePassword}:{}),...(companySharePercent!==undefined?{companySharePercent}:{}),...(riderSharePercent!==undefined?{riderSharePercent}:{}),...(baseIncludedKm!==undefined?{baseIncludedKm}:{}),...(extraKmFee!==undefined?{extraKmFee}:{}),...(outOfZoneKmFee!==undefined?{outOfZoneKmFee}:{}),...(extraDeliveryMinutes!==undefined?{extraDeliveryMinutes}:{}),...(logo?{logo}:{})})
    s.codes[base.id]??=randomUUID()
   }
  }else if(r==='zones'){
@@ -407,8 +408,9 @@ async function resolveCustomerLocation(mapsLink?:string|null,coordinates?:string
  }
  return {location,mapsLink:cleanLink}
 }
- async function estimateRoadTrip(from:Coordinate,to?:Coordinate):Promise<{distanceKm?:number;estimatedMinutes?:number}>{
-  if(!to)return {}
+ async function estimateRoadTrip(from:Coordinate,to?:Coordinate,extraMinutes=0):Promise<{distanceKm?:number;estimatedMinutes:number}>{
+  const extra=Math.max(0,Math.round(extraMinutes))
+  if(!to)return {estimatedMinutes:15+extra}
   try{
    const res=await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false`,{signal:AbortSignal.timeout(2500)})
    const data=await res.json() as {routes?:{distance:number;duration:number}[]}
@@ -416,12 +418,12 @@ async function resolveCustomerLocation(mapsLink?:string|null,coordinates?:string
    if(first&&Number.isFinite(first.distance)&&Number.isFinite(first.duration)){
     return {
      distanceKm:Number((first.distance/1000).toFixed(2)),
-     estimatedMinutes:Math.max(3,Math.round(first.duration/60)+5)
+     estimatedMinutes:Math.max(3,Math.round(first.duration/60))+extra
     }
    }
   }catch{/* fallback to road-adjusted straight line */}
   const km=Number(((distance(from,to)*1.25)/1000).toFixed(2))
-  const mins=Math.max(5,Math.round((km/25)*60)+5)
+  const mins=Math.max(4,Math.round((km/25)*60))+extra
   return {distanceKm:km,estimatedMinutes:mins}
  }
  function calcRiderMinor(restaurant:{riderSharePercent?:number;companySharePercent?:number},feeMinor:number){
@@ -777,6 +779,7 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     if(data.baseIncludedKm!==undefined&&data.baseIncludedKm!==''&&Number.isFinite(Number(data.baseIncludedKm)))rest.baseIncludedKm=Math.max(0,Number(data.baseIncludedKm))
     if(data.extraKmFee!==undefined&&data.extraKmFee!==''&&Number.isFinite(Number(data.extraKmFee)))rest.extraKmFee=Math.max(0,Number(data.extraKmFee))
     if(data.outOfZoneKmFee!==undefined&&data.outOfZoneKmFee!==''&&Number.isFinite(Number(data.outOfZoneKmFee)))rest.outOfZoneKmFee=Math.max(0,Number(data.outOfZoneKmFee))
+    if(data.extraDeliveryMinutes!==undefined&&data.extraDeliveryMinutes!==''&&Number.isFinite(Number(data.extraDeliveryMinutes)))rest.extraDeliveryMinutes=Math.max(0,Math.round(Number(data.extraDeliveryMinutes)))
     if(typeof data.password==='string'&&data.password.trim()){
      const pw=data.password.trim()
      rest.visiblePassword=pw
@@ -1369,7 +1372,7 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    const orderTotalNum=orderNoteTotal?Number(orderNoteTotal):undefined
    const validOrderTotal=orderTotalNum!==undefined&&Number.isFinite(orderTotalNum)&&orderTotalNum>0?orderTotalNum:undefined
    const resolved=await resolveCustomerLocation(clean('mapsLink'),clean('coordinates'),address)
-   const trip=await estimateRoadTrip(restaurant.position,resolved.location)
+   const trip=await estimateRoadTrip(restaurant.position,resolved.location,restaurant.extraDeliveryMinutes??0)
    const now=Date.now()
    const distPrice=calcOrderDistancePricing(state,restaurant,feeMinor,resolved.location,trip.distanceKm)
    const baseRule=pickRule(state,restaurant.id,now,true)!
@@ -1460,7 +1463,7 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     }
     if(!fields.phone||!fields.address)throw Error('يرجى إدخال رقم هاتف العميل وعنوان التوصيل')
     const resolved=await resolveCustomerLocation(clean('mapsLink'),fields.coordinates,fields.address)
-    const trip=await estimateRoadTrip(restaurant.position,resolved.location)
+    const trip=await estimateRoadTrip(restaurant.position,resolved.location,restaurant.extraDeliveryMinutes??0)
     if(!fields.coordinates&&resolved.location){
      fields.coordinates=`${resolved.location.lat.toFixed(6)}, ${resolved.location.lng.toFixed(6)}`
     }

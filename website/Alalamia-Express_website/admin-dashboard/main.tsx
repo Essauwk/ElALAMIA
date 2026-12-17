@@ -205,12 +205,13 @@ function Admin(){
    field('riderSharePercent',t('Rider share of delivery (%)','نسبة المندوب من التوصيل (%)'),'number',undefined,true),
    field('baseIncludedKm',t('Included base km','الكيلومترات المشمولة في سعر التوصيل'),'number',undefined,true),
    field('extraKmFee',t('Extra km fee inside zone (EGP/km)','سعر كل كيلو زيادة داخل الزون (ج)'),'number',undefined,true),
-   field('outOfZoneKmFee',t('Out-of-zone km fee (EGP/km)','سعر كل كيلو خارج الزون (ج)'),'number',undefined,true)
+   field('outOfZoneKmFee',t('Out-of-zone km fee (EGP/km)','سعر كل كيلو خارج الزون (ج)'),'number',undefined,true),
+   field('extraDeliveryMinutes',t('Extra delivery buffer (minutes)','دقائق إضافية لوقت التوصيل (مثلاً 5 د)'),'number',undefined,true)
   )
   const label=isRider?rider:t('Restaurant','المطعم')
   const defaults=isRider
    ?{active:true,available:true,debtLimit:500,zone:zoneOptions[0]?.value,...record,password:String(record?.visiblePassword??'')}
-   :{companySharePercent:30,riderSharePercent:70,baseIncludedKm:3,extraKmFee:0,outOfZoneKmFee:0,zone:zoneOptions[0]?.value,...record,password:String(record?.visiblePassword??'')}
+   :{companySharePercent:30,riderSharePercent:70,baseIncludedKm:3,extraKmFee:0,outOfZoneKmFee:0,extraDeliveryMinutes:5,zone:zoneOptions[0]?.value,...record,password:String(record?.visiblePassword??'')}
   setModal({title:(id?t('Edit','تعديل'):t('Add','إضافة'))+' · '+label,fields,restaurantLocation:!isRider,values:defaults,submit:data=>mutate(resource+(id?'/'+id:''),data,id?'PUT':'POST')})
  }
  const revenue=t('Revenue','الإيرادات'),expenses=t('Expenses','المصروفات'),profit=t('Net profit','صافي الربح')
