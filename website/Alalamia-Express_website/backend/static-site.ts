@@ -170,7 +170,7 @@ code{background:#091020;border:1px solid #1e2f54;padding:2px 7px;border-radius:6
   <p class="muted">هذه الصفحة سرية وخاصة بالمطورين فقط ولها صلاحيات كاملة على النظام وقاعدة البيانات.</p>
   <form onsubmit="login(event)" style="display:grid;gap:12px">
    <label>كلمة مرور المطور (Password)
-    <input id="tokenInput" type="password" dir="ltr" required placeholder="أدخل كلمة مرور المطور" autocomplete="off">
+    <input id="tokenInput" type="password" dir="ltr" required autocomplete="off">
    </label>
    <button class="btn btn-primary" type="submit">دخول لوحة المطور</button>
   </form>
@@ -244,10 +244,10 @@ code{background:#091020;border:1px solid #1e2f54;padding:2px 7px;border-radius:6
     <h2>👥 إدارة مستخدمي لوحة الإدارة (/admin/)</h2>
     <form id="staffForm" onsubmit="saveStaff(event)" class="grid3">
      <label>معرّف الموظف (Staff ID)
-      <input id="staffId" dir="ltr" required placeholder="مثال: ahmed_ops" pattern="[A-Za-z0-9._-]{2,100}">
+      <input id="staffId" dir="ltr" required pattern="[A-Za-z0-9._-]{2,100}">
      </label>
      <label>كلمة المرور (Password)
-      <input id="staffPass" dir="ltr" required minlength="4" placeholder="كلمة سر قوية">
+      <input id="staffPass" dir="ltr" required minlength="4">
      </label>
      <label>الصلاحية (Role)
       <select id="staffRole">

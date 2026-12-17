@@ -288,7 +288,7 @@ function vertexIcon(index:number){
  return <div className="map-shell" dir="ltr">
   {editing&&<div className="osm-search-wrap" dir="auto">
    <form className="osm-jump-bar line" onSubmit={jumpToPlace}>
-    <input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="ابحث عن مدينة أو منطقة للانتقال إليها (مثال: دسوق، كفر الشيخ، مدينة نصر)…"/>
+    <input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="ابحث عن مدينة أو منطقة…"/>
    </form>
    {suggestions.length>0&&<div className="osm-suggest-list">
     {suggestions.map((s,i)=><button key={i} type="button" className="osm-suggest-item" onClick={()=>{map?.setView([s.lat,s.lng],14);setSearchQuery(s.name);setSuggestions([])}}>

@@ -321,8 +321,8 @@ function Portal(){
  const orderFieldsForm=(
   <form className="ocr-form stack" onSubmit={submitOrder}>
    <div className="ocr-fields">
-    <label>{t('Customer name','اسم العميل')}<input value={fields.name} onChange={e=>{setField('name',e.target.value);setCustQuery(e.target.value)}} placeholder={t('e.g. Ahmed Ali','مثال: أحمد علي')} disabled={scanning||busy}/></label>
-    <label>{t('Customer phone *','رقم هاتف العميل *')}<input required dir="ltr" value={fields.phone} onChange={e=>{setField('phone',e.target.value);setCustQuery(e.target.value)}} placeholder="01012345678" disabled={scanning||busy}/></label>
+    <label>{t('Customer name','اسم العميل')}<input value={fields.name} onChange={e=>{setField('name',e.target.value);setCustQuery(e.target.value)}} disabled={scanning||busy}/></label>
+    <label>{t('Customer phone *','رقم هاتف العميل *')}<input required dir="ltr" value={fields.phone} onChange={e=>{setField('phone',e.target.value);setCustQuery(e.target.value)}} disabled={scanning||busy}/></label>
     {customerMatches.length>0&&<div className="full-span cust-suggest-box">
      <span className="small muted">{t('Saved repeat customers — click to auto-fill','عملاء مسجلون سابقاً — اضغط لملء البيانات تلقائياً')}:</span>
      <div className="cust-suggest-list">
@@ -333,17 +333,17 @@ function Portal(){
       </button>)}
      </div>
     </div>}
-    <label className="full-span">{t('Delivery address (detailed) *','عنوان التوصيل بالتفصيل *')}<input required value={fields.address} onChange={e=>setField('address',e.target.value)} placeholder={t('City, street, building, floor, landmark…','المدينة، الشارع، العمارة، الدور، علامة مميزة…')} disabled={scanning||busy}/></label>
+    <label className="full-span">{t('Delivery address (detailed) *','عنوان التوصيل بالتفصيل *')}<input required value={fields.address} onChange={e=>setField('address',e.target.value)} disabled={scanning||busy}/></label>
     <label className="full-span">
      <span className="line" style={{gap:5}}><MapPin size={15}/>{t('Google Maps link for customer (optional)','لينك جوجل مابس لعنوان العميل (اختياري)')}</span>
-     <input dir="ltr" value={fields.mapsLink} onChange={e=>setField('mapsLink',e.target.value)} placeholder="https://maps.app.goo.gl/... أو https://maps.google.com/?q=31.13,30.64" disabled={scanning||busy}/>
+     <input dir="ltr" value={fields.mapsLink} onChange={e=>setField('mapsLink',e.target.value)} disabled={scanning||busy}/>
     </label>
     <label className="full-span">{t('Order details / Items','تفاصيل الأوردر (الأصناف)')}
-     <textarea rows={2} value={fields.itemsText} onChange={e=>setField('itemsText',e.target.value)} placeholder={t('e.g. 2 Chicken Shawarma + 1 Fries + Pepsi','مثال: ٢ شاورما فراخ + ١ بطاطس + بيبسي')} disabled={scanning||busy}/>
+     <textarea rows={2} value={fields.itemsText} onChange={e=>setField('itemsText',e.target.value)} disabled={scanning||busy}/>
     </label>
-    <label>{t('Delivery fee (EGP) *','سعر التوصيل (ج) *')}<input required dir="ltr" type="number" step="1" min="1" value={fields.deliveryFee} onChange={e=>setField('deliveryFee',e.target.value)} placeholder="25" disabled={scanning||busy}/></label>
-    <label>{t('Order value (info only, optional)','قيمة الأوردر (للمعلومية فقط — اختياري)')}<input dir="ltr" type="number" step="0.5" min="0" value={fields.total} onChange={e=>setField('total',e.target.value)} placeholder="150" disabled={scanning||busy}/></label>
-    <label>{t('Receipt / Order ref','رقم الفاتورة (اختياري)')}<input dir="ltr" value={fields.reference} onChange={e=>setField('reference',e.target.value)} placeholder="1042" disabled={scanning||busy}/></label>
+    <label>{t('Delivery fee (EGP) *','سعر التوصيل (ج) *')}<input required dir="ltr" type="number" step="1" min="1" value={fields.deliveryFee} onChange={e=>setField('deliveryFee',e.target.value)} disabled={scanning||busy}/></label>
+    <label>{t('Order value (info only, optional)','قيمة الأوردر (للمعلومية فقط — اختياري)')}<input dir="ltr" type="number" step="0.5" min="0" value={fields.total} onChange={e=>setField('total',e.target.value)} disabled={scanning||busy}/></label>
+    <label>{t('Receipt / Order ref','رقم الفاتورة (اختياري)')}<input dir="ltr" value={fields.reference} onChange={e=>setField('reference',e.target.value)} disabled={scanning||busy}/></label>
    </div>
    <button className="btn primary confirm-btn" disabled={scanning||busy||(mode==='ocr'&&!scanId)}>
     {scanning?t('Reading receipt…','جاري قراءة الإيصال…'):busy?t('Sending order…','جارٍ إرسال الطلب…'):t('Confirm & Request Rider','تأكيد البيانات وطلب مندوب')}
@@ -380,7 +380,7 @@ function Portal(){
      </div>
      <form className="stack" onSubmit={login}>
       {loginMode==='password'?<>
-       <label>{t('Username','اسم المستخدم')}<input required dir="ltr" value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" placeholder="مثال: essa_rest"/></label>
+       <label>{t('Username','اسم المستخدم')}<input required dir="ltr" value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username"/></label>
        <label>{t('Password','كلمة المرور')}<input required dir="ltr" type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password"/></label>
       </>:
        <label>{t('Access code','رمز الدخول')}<input required dir="ltr" type="password" value={code} onChange={e=>setCode(e.target.value)} autoComplete="off"/></label>
@@ -465,7 +465,6 @@ function Portal(){
            <input
             dir="ltr"
             maxLength={6}
-            placeholder="مثال: 4821"
             value={pickupInputs[order.id]??''}
             onChange={e=>setPickupInputs(cur=>({...cur,[order.id]:e.target.value}))}
             style={{maxWidth:160,textAlign:'center',fontWeight:800,fontSize:'1.1rem',letterSpacing:3}}

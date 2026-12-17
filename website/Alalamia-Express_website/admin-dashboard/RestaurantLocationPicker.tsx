@@ -147,7 +147,7 @@ export function RestaurantLocationPicker(props:Props){
   {gpsError&&<p className="error" role="alert">{gpsError}</p>}
   <div className="osm-search-wrap stack restaurant-search">
    <label>{t('Search place, street, or city (live suggestions)','ابحث عن مكان أو شارع أو مدينة (اقتراحات فورية)')}
-    <input disabled={disabled} value={query} placeholder={t('Type e.g. Desouk, Nasr City, Tahrir St…','اكتب مثلاً: دسوق، شارع الجيش، كفر الشيخ، مدينة نصر…')} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&results[0]){e.preventDefault();selectResult(results[0])}}}/>
+    <input disabled={disabled} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&results[0]){e.preventDefault();selectResult(results[0])}}}/>
    </label>
    {searching&&<span className="small muted">{t('Searching…','جاري البحث عن اقتراحات…')}</span>}
    {results.length>0&&<div className="osm-suggest-list">
@@ -160,7 +160,7 @@ export function RestaurantLocationPicker(props:Props){
   <TrackingMap markers={noMarkers} picker={{point:value.position,onPick:(point,synthetic)=>void choose(point,synthetic)}} label={t('Restaurant location picker','محدد موقع المطعم')} simulationLabel="Map"/>
   <div className="coordinate-paste">
    <label>{t('Or paste coordinates / Google Maps link','أو الصق الإحداثيات أو لينك جوجل مابس')}
-    <input dir="ltr" disabled={disabled} value={paste} placeholder="31.1325, 30.6467" aria-invalid={pairError} onChange={e=>{setPaste(e.target.value);setPairError(false)}} onPaste={e=>{
+    <input dir="ltr" disabled={disabled} value={paste} aria-invalid={pairError} onChange={e=>{setPaste(e.target.value);setPairError(false)}} onPaste={e=>{
      const text=e.clipboardData.getData('text')
      if(parseCoordinatePair(text)||/@-?\d/.test(text)){e.preventDefault();applyPair(text)}
     }} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();applyPair(paste)}}}/>
@@ -172,6 +172,6 @@ export function RestaurantLocationPicker(props:Props){
    <div><span className="small muted">{t('Latitude','خط العرض')}</span><output dir="ltr">{value.position?.lat.toFixed(6)??'—'}</output></div>
    <div><span className="small muted">{t('Longitude','خط الطول')}</span><output dir="ltr">{value.position?.lng.toFixed(6)??'—'}</output></div>
   </div>
-  <label>{t('Formatted address','العنوان المنسق')}<input required maxLength={300} dir="auto" disabled={disabled} value={value.formattedAddress??''} placeholder={resolving?t('Looking up address…','جارٍ تحديد العنوان…'):t('Enter address or click on the map','أدخل العنوان أو اضغط على الخريطة')} onChange={e=>{lookup.current++;setResolving(false);props.onChange({formattedAddress:e.target.value})}}/></label>
+  <label>{t('Formatted address','العنوان المنسق')}<input required maxLength={300} dir="auto" disabled={disabled} value={value.formattedAddress??''} placeholder={resolving?t('Looking up address…','جارٍ تحديد العنوان…'):undefined} onChange={e=>{lookup.current++;setResolving(false);props.onChange({formattedAddress:e.target.value})}}/></label>
  </section>
 }
