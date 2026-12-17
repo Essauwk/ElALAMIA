@@ -188,6 +188,36 @@ test('unified Flutter courier flow syncs live with Admin Dashboard and Finance',
   assert.ok(overviewRes.stats.restaurants>=1)
   assert.ok(overviewRes.staffAccounts.some(a=>a.id==='ops_ali'))
 
+  // 10. Anti-Fake-GPS Security Tests: block mocked flag, block impossible teleport, and recover cleanly once disabled!
+  // Send a genuine location first
+  const realLoc1=await fetch(base+'/courier/location',{method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0456,lng:31.2341,accuracy:10,mocked:false})})
+  assert.equal(realLoc1.status,200)
+
+  // Sending mocked: true MUST be blocked with 403
+  const mockLoc=await fetch(base+'/courier/location',{method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0456,lng:31.2341,accuracy:5,mocked:true})})
+  assert.equal(mockLoc.status,403)
+  const mockBody=await mockLoc.json() as {code?:string}
+  assert.equal(mockBody.code,'MOCK_LOCATION')
+
+  // Order action with mocked: true MUST be blocked with 403
+  const mockAct=await fetch(`${base}/orders/ORD-FAKE/delivered`,{method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0456,lng:31.2341,mocked:true})})
+  assert.equal(mockAct.status,403)
+
+  // Recover cleanly once Fake GPS is turned OFF -> genuine non-mocked fix succeeds (200)
+  const recoverLoc=await fetch(base+'/courier/location',{method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0457,lng:31.2342,accuracy:12,mocked:false})})
+  assert.equal(recoverLoc.status,200)
+
+  // Wait 2.1s then send an impossible 50 km teleport jump -> MUST be blocked with 403 (TELEPORT_DETECTED)
+  await new Promise(r=>setTimeout(r,2100))
+  const teleportLoc=await fetch(base+'/courier/location',{method:'POST',headers:authHeader,body:JSON.stringify({lat:30.5000,lng:31.2342,accuracy:10,mocked:false})})
+  assert.equal(teleportLoc.status,403)
+  const tpBody=await teleportLoc.json() as {code?:string}
+  assert.equal(tpBody.code,'TELEPORT_DETECTED')
+
+  // After turning Fake GPS OFF again, genuine location at real position recovers cleanly (200)
+  const recoverAfterTp=await fetch(base+'/courier/location',{method:'POST',headers:authHeader,body:JSON.stringify({lat:30.0458,lng:31.2343,accuracy:12,mocked:false})})
+  assert.equal(recoverAfterTp.status,200)
+
   ws.close()
  }finally{
   child.kill()

@@ -254,7 +254,9 @@ class AppState extends ChangeNotifier {
       action(() => api.post('/orders/$orderId/$s', {..._pos(), 'reason': ?reason}));
   Future<String?> requestSettlement() => action(() => api.post('/courier/settlements'));
 
-  J _pos() => position == null ? {} : {'lat': position!.latitude, 'lng': position!.longitude};
+  J _pos() => position == null
+      ? {}
+      : {'lat': position!.latitude, 'lng': position!.longitude, 'mocked': position!.isMocked};
 
   // ---------------------------------------------------------------- session lifecycle
   void _startSession() {
@@ -358,6 +360,28 @@ class AppState extends ChangeNotifier {
     await checkLocation();
   }
 
+  static const _securityChannel = MethodChannel('com.alalamia.express/security');
+  bool _mocked = false;
+  bool alwaysGranted = true; // "Allow all the time" location permission
+  bool checkingLocation = false;
+  String? mockReason;
+
+  Future<Map<String, dynamic>> _nativeSecurityCheck() async {
+    try {
+      final raw = await _securityChannel.invokeMethod<Map<dynamic, dynamic>>('checkLocationIntegrity');
+      if (raw != null) return Map<String, dynamic>.from(raw);
+    } catch (_) {}
+    return const {'legacyMockSetting': false, 'lastKnownMocked': false};
+  }
+
+  Future<void> openDeveloperSettings() async {
+    try {
+      await _securityChannel.invokeMethod('openDeveloperSettings');
+    } catch (_) {
+      await Geolocator.openLocationSettings();
+    }
+  }
+
   Future<void> checkLocation() async {
     if (!loggedIn) return;
     var issue = LocationIssue.none;
@@ -373,24 +397,79 @@ class AppState extends ChangeNotifier {
       }
     }
     if (issue == LocationIssue.none) {
+      final sec = await _nativeSecurityCheck();
+      if (sec['legacyMockSetting'] == true || sec['lastKnownMocked'] == true || _mocked) {
+        issue = LocationIssue.mock;
+        mockReason ??= 'تم اكتشاف تطبيق تغيير موقع (Fake GPS) نشط حالياً. اقفله تماماً علشان تكمل شغلك.';
+      }
       _ensureStream();
     } else {
       _posSub?.cancel();
       _posSub = null;
     }
-    if (position != null && issue == LocationIssue.none && _mocked) issue = LocationIssue.mock;
     if (issue != locationIssue) {
       locationIssue = issue;
       if (issue != LocationIssue.none) {
         api.post('/courier/location-event', {'issue': issue.name}).catchError((_) {});
-        if (online) setOnline(false); // can't work without location
+        if (online) setOnline(false); // can't work without genuine location
       }
       notifyListeners();
     }
   }
 
-  bool _mocked = false;
-  bool alwaysGranted = true; // "Allow all the time" location permission
+  /// Active recovery check when courier disables Fake GPS and taps "Verify again".
+  Future<void> verifyMockCleared() async {
+    if (!loggedIn || checkingLocation) return;
+    checkingLocation = true;
+    notifyListeners();
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        locationIssue = LocationIssue.serviceOff;
+        return;
+      }
+      // Restart GPS stream and request a brand-new hardware GPS fix (not cached mock fix)
+      await _posSub?.cancel();
+      _posSub = null;
+      Position fresh;
+      try {
+        fresh = await Geolocator.getCurrentPosition(
+          locationSettings: AndroidSettings(
+            accuracy: LocationAccuracy.high,
+            forceLocationManager: true,
+            timeLimit: const Duration(seconds: 8),
+          ),
+        );
+      } catch (_) {
+        fresh = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
+        );
+      }
+      final sec = await _nativeSecurityCheck();
+      if (fresh.isMocked || sec['legacyMockSetting'] == true) {
+        _mocked = true;
+        locationIssue = LocationIssue.mock;
+        mockReason = 'لسه Fake GPS شغال على الموبايل — اقفله من خيارات المطور واضغط «تحقق مرة تانية».';
+        api.post('/courier/location-event', {'issue': 'mock'}).catchError((_) {});
+        return;
+      }
+      // Clean genuine GPS fix verified! Unlock immediately and sync with server.
+      position = fresh;
+      _mocked = false;
+      mockReason = null;
+      locationIssue = LocationIssue.none;
+      _lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+      _sendLocation(fresh, force: true);
+      _ensureStream();
+    } catch (_) {
+      mockReason = 'تعذر الحصول على إشارة GPS حقيقية — تأكد إن الموقع مفتوح وفي مكان مفتوح وجرب تاني.';
+    } finally {
+      checkingLocation = false;
+      notifyListeners();
+    }
+  }
 
   void _ensureStream() {
     if (_posSub != null) return;
@@ -406,10 +485,24 @@ class AppState extends ChangeNotifier {
       ),
     );
     _posSub = Geolocator.getPositionStream(locationSettings: settings).listen((p) {
+      if (p.isMocked) {
+        _mocked = true;
+        mockReason = 'تم اكتشاف تطبيق تغيير موقع (Fake GPS) نشط حالياً. اقفله تماماً علشان تكمل شغلك.';
+        if (locationIssue != LocationIssue.mock) {
+          locationIssue = LocationIssue.mock;
+          api.post('/courier/location-event', {'issue': 'mock'}).catchError((_) {});
+          if (online) setOnline(false);
+        }
+        notifyListeners();
+        return;
+      }
       position = p;
-      _mocked = p.isMocked;
-      if (_mocked && locationIssue != LocationIssue.mock) checkLocation();
-      if (!_mocked && locationIssue == LocationIssue.mock) checkLocation();
+      _mocked = false;
+      if (locationIssue == LocationIssue.mock) {
+        // Genuine real GPS resumed automatically after turning Fake GPS off!
+        mockReason = null;
+        locationIssue = LocationIssue.none;
+      }
       _sendLocation(p);
       notifyListeners();
     }, onError: (_) {
@@ -418,15 +511,16 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  void _sendLocation(Position p) {
+  void _sendLocation(Position p, {bool force = false}) {
     final gap = DateTime.now().difference(_lastSent).inSeconds;
-    if (gap < 5 || !loggedIn) return;
+    if (!force && gap < 5) return;
+    if (!loggedIn || p.isMocked) return;
     _lastSent = DateTime.now();
     api.post('/courier/location', {
       'lat': p.latitude,
       'lng': p.longitude,
       'accuracy': p.accuracy,
-      'mocked': p.isMocked,
+      'mocked': false,
     }).then((r) {
       final inZone = (r as J)['in_zone'] == true;
       if (data != null && courier != null && courier!['in_zone'] != inZone) {
@@ -437,7 +531,15 @@ class AppState extends ChangeNotifier {
         }
         notifyListeners();
       }
-    }).catchError((_) {});
+    }).catchError((e) {
+      if (e is ApiException && e.status == 403) {
+        _mocked = true;
+        mockReason = e.message;
+        locationIssue = LocationIssue.mock;
+        if (online) setOnline(false);
+        notifyListeners();
+      }
+    });
   }
 
   // ---------------------------------------------------------------- dev tools

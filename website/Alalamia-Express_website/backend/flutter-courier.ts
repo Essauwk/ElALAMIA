@@ -528,8 +528,34 @@ export async function handleFlutterRequest(req:IncomingMessage,res:ServerRespons
    const next=structuredClone(deps.getState())
    const r=next.riders.find(x=>x.id===riderId)!
    const now=Date.now()
+   if(body.mocked===true){
+    r.gpsEnabled=false
+    ;(next.securityAudit??=[]).push({actor:riderId,action:'mock-gps-detected',reference:`${lat.toFixed(5)},${lng.toFixed(5)}`,at:now})
+    refreshTracking(next,now)
+    await deps.save(next)
+    deps.publish()
+    sendJson(res,403,{error:'تم اكتشاف موقع مزيف (Fake GPS) — اقفل تطبيق تغيير الموقع وحاول تاني',code:'MOCK_LOCATION'})
+    return true
+   }
    const accuracy=typeof body.accuracy==='number'&&Number.isFinite(body.accuracy)?Math.min(200,Math.max(0,body.accuracy)):15
    const prevLoc=r.location
+   // Detect impossible GPS teleportation (> 1000m jump at > 220 km/h within 2-60 seconds)
+   if(prevLoc&&prevLoc.source==='gps'&&r.gpsEnabled!==false){
+    const dtSec=(now-prevLoc.timestamp)/1000
+    if(dtSec>=2&&dtSec<=60){
+     const jumpMeters=distance(prevLoc,{lat,lng})
+     const speedKmh=(jumpMeters/1000)/(dtSec/3600)
+     if(jumpMeters>1000&&speedKmh>220){
+      r.gpsEnabled=false
+      ;(next.securityAudit??=[]).push({actor:riderId,action:'gps-teleport-detected',reference:`${Math.round(jumpMeters)}m/${Math.round(dtSec)}s`,at:now})
+      refreshTracking(next,now)
+      await deps.save(next)
+      deps.publish()
+      sendJson(res,403,{error:'تم اكتشاف قفزة موقع غير طبيعية (Fake GPS) — اقفل تطبيق تغيير الموقع وجرب تاني',code:'TELEPORT_DETECTED'})
+      return true
+     }
+    }
+   }
    r.location={lat,lng,accuracy,heading:0,speed:0,timestamp:now,source:'gps'}
    // Accumulate live actual km driven on active order (filter jitter <10m and teleport spikes >2000m)
    const activeOrd=next.orders.find(o=>o.riderId===riderId&&(o.status==='assigned'||o.status==='picked_up'))
@@ -553,10 +579,14 @@ export async function handleFlutterRequest(req:IncomingMessage,res:ServerRespons
 
   if(pathname==='/courier/location-event'&&method==='POST'){
    const body=await readJson(req)
+   if(body.mocked===true){
+    sendJson(res,403,{error:'لا يمكن تنفيذ العملية مع تشغيل Fake GPS — اقفل تطبيق تغيير الموقع أولاً',code:'MOCK_LOCATION'})
+    return true
+   }
    const next=structuredClone(deps.getState())
    const r=next.riders.find(x=>x.id===riderId)!
    const now=Date.now()
-   if(body.issue==='serviceOff'||body.issue==='denied'||body.issue==='deniedForever'){
+   if(body.issue==='serviceOff'||body.issue==='denied'||body.issue==='deniedForever'||body.issue==='mock'){
     r.gpsEnabled=false
    }
    ;(next.securityAudit??=[]).push({actor:riderId,action:'location-event',reference:String(body.issue??'unknown'),at:now})
@@ -626,6 +656,10 @@ export async function handleFlutterRequest(req:IncomingMessage,res:ServerRespons
    const orderId=decodeURIComponent(orderMatch[1])
    const action=orderMatch[2]
    const body=await readJson(req)
+   if(body.mocked===true){
+    sendJson(res,403,{error:'لا يمكن تنفيذ العملية مع تشغيل Fake GPS — اقفل تطبيق تغيير الموقع أولاً',code:'MOCK_LOCATION'})
+    return true
+   }
    const next=structuredClone(deps.getState())
    const now=Date.now()
    const r=next.riders.find(x=>x.id===riderId)!
