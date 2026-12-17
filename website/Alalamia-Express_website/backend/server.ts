@@ -880,8 +880,36 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    }
    if(resource==='orders'&&id&&method==='DELETE'){
     const next=structuredClone(state)
+    const target=next.orders.find(o=>o.id===id)
+    if(target?.riderId&&!finished(target)){
+     const r=next.riders.find(x=>x.id===target.riderId)
+     if(r)r.available=true
+    }
     next.orders=next.orders.filter(o=>o.id!==id)
+    if(next.finance){
+     next.finance.journal=next.finance.journal.filter(e=>e.reference!==id)
+     next.finance.requests=next.finance.requests.filter(r=>r.partyId!==id&&r.reference!==id)
+    }
+    if(next.trackingEvents)next.trackingEvents=next.trackingEvents.filter(e=>e.orderId!==id)
+    if(next.notices)next.notices=next.notices.filter(n=>n.reference!==id)
     auditChange(next,actor,'dev-order-force-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='journal'&&id&&method==='DELETE'){
+    const next=structuredClone(state)
+    if(next.finance){
+     next.finance.journal=next.finance.journal.filter(e=>e.id!==id)
+    }
+    auditChange(next,actor,'dev-journal-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='clear-finance'&&method==='POST'){
+    const next=structuredClone(state)
+    next.entries=[]
+    next.finance={...emptyFinance(),rules:next.finance?.rules??[]}
+    auditChange(next,actor,'dev-clear-finance','all')
     await save(next);publish()
     return send(200,{ok:true})
    }

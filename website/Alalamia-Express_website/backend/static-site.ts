@@ -306,8 +306,11 @@ code{background:#091020;border:1px solid #1e2f54;padding:2px 7px;border-radius:6
   <!-- TAB 7: FINANCE JOURNAL -->
   <div id="tab-finance" class="tab-pane hidden">
    <section class="card">
-    <h2>💰 سجل القيود المالية المباشر (آخر 80 حركة)</h2>
-    <div style="overflow-x:auto"><table><thead><tr><th>الوقت</th><th>النوع</th><th>المرجع</th><th>المندوب</th><th>المطعم</th><th>التفاصيل</th></tr></thead><tbody id="journalTable"></tbody></table></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+     <h2>💰 سجل القيود المالية المباشر (آخر 80 حركة)</h2>
+     <button class="btn btn-red sm" onclick="clearFinance()">🧹 تصفير كل القيود المالية والأرباح والعهدة</button>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr><th>الوقت</th><th>النوع</th><th>المرجع</th><th>المندوب</th><th>المطعم</th><th>التفاصيل</th><th>حذف</th></tr></thead><tbody id="journalTable"></tbody></table></div>
    </section>
   </div>
  </div>
@@ -448,8 +451,9 @@ async function loadAll(){
   '<td dir="ltr"><code>'+esc((j.reference||'').slice(0,16))+'</code></td>'+
   '<td>'+esc(j.riderId||'—')+'</td>'+
   '<td>'+esc(j.restaurantId?restName(j.restaurantId):'—')+'</td>'+
-  '<td dir="ltr" class="muted">'+j.lines.map(l=>l.account+': '+(l.minor/100)).join(' | ')+'</td></tr>').join('')
-  :'<tr><td colspan="6" class="muted" style="text-align:center">لا توجد قيود مالية بعد</td></tr>';
+  '<td dir="ltr" class="muted">'+j.lines.map(l=>l.account+': '+(l.minor/100)).join(' | ')+'</td>'+
+  '<td><button class="btn btn-red sm" onclick="delItem(\\'journal\\',\\''+esc(j.id)+'\\',\\''+esc(j.reference||j.id)+'\\')">حذف</button></td></tr>').join('')
+  :'<tr><td colspan="7" class="muted" style="text-align:center">لا توجد قيود مالية بعد</td></tr>';
 
  // Zones & Customers
  document.getElementById('zonesTable').innerHTML=d.zones.length?d.zones.map(z=>'<tr>'+
@@ -523,6 +527,10 @@ async function toggleShift(id,start){
 async function rotateCode(id){
  if(!confirm('تجديد رمز الدخول للمطعم؟ (الرمز القديم سيتوقف)'))return;
  try{const r=await req('restaurants/'+encodeURIComponent(id)+'/rotate-code',{method:'POST',body:'{}'});showMsg('تم تجديد الكود: '+r.code,true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function clearFinance(){
+ if(!confirm('تأكيد تصفير كل القيود المالية والأرباح والعهدة والمستحقات بالكامل؟'))return;
+ try{await req('clear-finance',{method:'POST',body:'{}'});showMsg('تم تصفير كل القيود المالية والأرباح والعهدة بنجاح ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
 }
 
 function editRider(id){
