@@ -95,45 +95,55 @@ function devConsoleHtml(){
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>لوحة تحكم المطور | العالمية إكسبرس</title>
+<title>لوحة تحكم المطور السرية (Super Power) | العالمية إكسبرس</title>
 <link rel="icon" type="image/png" href="/admin/logo.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;background:#0b1324;color:#e2e8f0;min-height:100vh;padding:24px 16px}
-.wrap{max-width:960px;margin:0 auto;display:grid;gap:18px}
-.head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#111c36;border:1px solid #22345c;border-radius:18px;padding:18px 22px}
+body{font-family:system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;background:#091020;color:#e2e8f0;min-height:100vh;padding:20px 14px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+.head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#111c36;border:1px solid #22345c;border-radius:18px;padding:16px 20px}
 .brand{display:flex;align-items:center;gap:12px}
 .brand img{width:46px;height:46px;border-radius:12px;background:#fff;padding:4px;object-fit:contain}
-h1{font-size:1.3rem;font-weight:900;color:#fff}
-h2{font-size:1.05rem;font-weight:800;color:#fff;margin-bottom:12px}
-.muted{color:#94a3b8;font-size:.86rem}
-.card{background:#111c36;border:1px solid #22345c;border-radius:18px;padding:20px;display:grid;gap:14px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.stat{background:#0b1324;border:1px solid #1e2f54;border-radius:14px;padding:14px;text-align:center}
-.stat strong{display:block;font-size:1.5rem;color:#38bdf8;font-weight:900}
-.stat span{font-size:.8rem;color:#94a3b8}
-label{display:grid;gap:6px;font-size:.86rem;font-weight:700;color:#cbd5e1}
-input,select{background:#0b1324;border:1.5px solid #263a66;border-radius:11px;padding:11px 13px;color:#fff;font-size:.94rem;width:100%}
+h1{font-size:1.25rem;font-weight:900;color:#fff}
+h2{font-size:1.02rem;font-weight:800;color:#fff;margin-bottom:8px}
+.muted{color:#94a3b8;font-size:.84rem}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{background:#111c36;border:1px solid #22345c;color:#cbd5e1;padding:10px 16px;border-radius:12px;font-weight:800;font-size:.88rem;cursor:pointer}
+.tab.active{background:#2563eb;border-color:#3b82f6;color:#fff}
+.card{background:#111c36;border:1px solid #22345c;border-radius:18px;padding:18px;display:grid;gap:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.stat{background:#091020;border:1px solid #1e2f54;border-radius:14px;padding:13px;text-align:center}
+.stat strong{display:block;font-size:1.45rem;color:#38bdf8;font-weight:900}
+.stat span{font-size:.78rem;color:#94a3b8}
+label{display:grid;gap:5px;font-size:.84rem;font-weight:700;color:#cbd5e1}
+input,select{background:#091020;border:1.5px solid #263a66;border-radius:10px;padding:10px 12px;color:#fff;font-size:.9rem;width:100%}
+input[type=checkbox]{width:18px;height:18px}
 input:focus,select:focus{outline:none;border-color:#38bdf8}
-.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
-.btn{border:none;border-radius:11px;padding:11px 16px;font-weight:800;font-size:.9rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:opacity .15s}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}
+.btn{border:none;border-radius:10px;padding:9px 14px;font-weight:800;font-size:.85rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn-primary{background:#2563eb;color:#fff}
 .btn-green{background:#059669;color:#fff}
 .btn-amber{background:#d97706;color:#fff}
 .btn-red{background:#dc2626;color:#fff}
 .btn-ghost{background:#1e293b;color:#e2e8f0;border:1px solid #334155}
-table{width:100%;border-collapse:collapse;font-size:.9rem}
-th,td{padding:11px 10px;border-bottom:1px solid #1e2f54;text-align:right}
-th{color:#94a3b8;font-weight:700;font-size:.82rem}
-.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:800;background:#1e3a8a;color:#bfdbfe}
-.msg{padding:12px 15px;border-radius:12px;font-weight:700;font-size:.9rem}
+.sm{padding:5px 10px;font-size:.78rem;border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+th,td{padding:10px 8px;border-bottom:1px solid #1e2f54;text-align:right;vertical-align:middle}
+th{color:#94a3b8;font-weight:700;font-size:.78rem;white-space:nowrap}
+code{background:#091020;border:1px solid #1e2f54;padding:2px 7px;border-radius:6px;font-size:.82rem;color:#7dd3fc}
+.badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:.76rem;font-weight:800;background:#1e3a8a;color:#bfdbfe}
+.badge-g{background:#064e3b;color:#a7f3d0}
+.badge-r{background:#7f1d1d;color:#fecaca}
+.msg{padding:12px 15px;border-radius:12px;font-weight:700;font-size:.88rem}
 .msg-ok{background:#064e3b;border:1px solid #059669;color:#a7f3d0}
 .msg-err{background:#7f1d1d;border:1px solid #dc2626;color:#fecaca}
 .danger-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.danger-box{background:#0b1324;border:1.5px solid #334155;border-radius:14px;padding:16px;display:grid;gap:10px}
+.danger-box{background:#091020;border:1.5px solid #334155;border-radius:14px;padding:15px;display:grid;gap:10px}
 .danger-box.hard{border-color:#7f1d1d}
 .hidden{display:none!important}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;z-index:999;padding:16px}
+.modal{background:#111c36;border:1px solid #334155;border-radius:18px;padding:20px;width:min(100%,520px);display:grid;gap:12px;max-height:90vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -142,14 +152,14 @@ th{color:#94a3b8;font-weight:700;font-size:.82rem}
   <div class="brand">
    <img src="/admin/logo.png" alt="Logo" onerror="this.style.display='none'">
    <div>
-    <h1>🛠️ لوحة تحكم المطور (Developer Console)</h1>
-    <p class="muted">إدارة حسابات موظفي لوحة الإدارة + تصفير ونسخ قاعدة البيانات</p>
+    <h1>⚡ لوحة تحكم المطور السرية (Super Power)</h1>
+    <p class="muted">تحكم كامل في كل البيانات — الموظفين، المناديب، المطاعم، الطلبات، المناطق، النطاق الجغرافي، والنسخ الاحتياطي</p>
    </div>
   </div>
   <div style="display:flex;gap:8px;align-items:center">
    <span id="storeBadge" class="badge hidden"></span>
-   <button id="refreshBtn" class="btn btn-ghost hidden" onclick="loadOverview()">تحديث</button>
-   <button id="logoutBtn" class="btn btn-ghost hidden" onclick="logout()">تسجيل خروج</button>
+   <button id="refreshBtn" class="btn btn-ghost hidden" onclick="loadAll()">تحديث الكل</button>
+   <button id="logoutBtn" class="btn btn-ghost hidden" onclick="logout()">خروج</button>
   </div>
  </header>
 
@@ -157,7 +167,7 @@ th{color:#94a3b8;font-weight:700;font-size:.82rem}
 
  <section id="loginCard" class="card" style="max-width:460px;margin:30px auto;width:100%">
   <h2>🔐 دخول المطور (Developer Console)</h2>
-  <p class="muted">هذه الصفحة خاصة بالمطور فقط وغير مربوطة بالصفحات العامة.</p>
+  <p class="muted">هذه الصفحة سرية وخاصة بالمطورين فقط ولها صلاحيات كاملة على النظام وقاعدة البيانات.</p>
   <form onsubmit="login(event)" style="display:grid;gap:12px">
    <label>كلمة مرور المطور (Password)
     <input id="tokenInput" type="password" dir="ltr" required placeholder="أدخل كلمة مرور المطور" autocomplete="off">
@@ -166,193 +176,361 @@ th{color:#94a3b8;font-weight:700;font-size:.82rem}
   </form>
  </section>
 
- <div id="appBody" class="hidden" style="display:grid;gap:18px">
-  <section class="card">
-   <h2>📊 حالة قاعدة البيانات المباشرة</h2>
-   <div id="statsGrid" class="stats"></div>
-  </section>
+ <div id="appBody" class="hidden" style="display:grid;gap:16px">
+  <div class="tabs">
+   <button class="tab active" onclick="showTab('overview',this)">📊 نظرة عامة والباك أب</button>
+   <button class="tab" onclick="showTab('staff',this)">👥 الموظفين (<span id="cntStaff">0</span>)</button>
+   <button class="tab" onclick="showTab('riders',this)">🏍️ المناديب (<span id="cntRiders">0</span>)</button>
+   <button class="tab" onclick="showTab('restaurants',this)">🍽️ المطاعم (<span id="cntRests">0</span>)</button>
+   <button class="tab" onclick="showTab('orders',this)">📦 الطلبات (<span id="cntOrders">0</span>)</button>
+   <button class="tab" onclick="showTab('zones',this)">🗺️ المناطق والعملاء</button>
+  </div>
 
-  <section class="card">
-   <h2>👥 إدارة مستخدمي لوحة الإدارة (/admin/)</h2>
-   <p class="muted">أضف أو عدّل أي موظف بصلاحيته، وهيقدر يسجل دخول فوراً من صفحة <code>/admin/</code> بـ Staff ID + Password.</p>
-   <form id="staffForm" onsubmit="saveStaff(event)" class="grid3">
-    <label>معرّف الموظف (Staff ID)
-     <input id="staffId" dir="ltr" required placeholder="مثال: ahmed_ops" pattern="[A-Za-z0-9._-]{2,100}">
-    </label>
-    <label>كلمة المرور (Password)
-     <input id="staffPass" dir="ltr" required minlength="4" placeholder="كلمة سر قوية">
-    </label>
-    <label>الصلاحية (Role)
-     <select id="staffRole">
-      <option value="owner">owner — مدير عام (كل الصلاحيات)</option>
-      <option value="system-admin">system-admin — مدير النظام (حسابات ومطاعم ومناديب)</option>
-      <option value="operations-manager">operations-manager — مدير عمليات (مناطق ومطاعم ومناديب)</option>
-      <option value="dispatcher">dispatcher — تشغيل وتوزيع طلبات</option>
-      <option value="finance-manager">finance-manager — مدير مالي (حسابات واعتماد تسويات)</option>
-      <option value="accountant">accountant — محاسب (قراءة وطلبات مالية)</option>
-      <option value="receipt-reviewer">receipt-reviewer — مراجعة الإيصالات فقط</option>
-     </select>
-    </label>
-    <button class="btn btn-primary" type="submit">➕ إضافة / تحديث الموظف</button>
-   </form>
+  <!-- TAB 1: OVERVIEW, GEOFENCE, BACKUP & RESET -->
+  <div id="tab-overview" class="tab-pane" style="display:grid;gap:16px">
+   <section class="card">
+    <h2>📊 إحصائيات قاعدة البيانات المباشرة</h2>
+    <div id="statsGrid" class="stats"></div>
+   </section>
 
-   <div style="overflow-x:auto">
-    <table>
-     <thead>
-      <tr>
-       <th>معرّف الموظف (Staff ID)</th>
-       <th>الصلاحية (Role)</th>
-       <th>كلمة المرور</th>
-       <th>جلسات نشطة</th>
-       <th>تحكم</th>
-      </tr>
-     </thead>
-     <tbody id="staffTable"></tbody>
-    </table>
-   </div>
-  </section>
-
-  <section class="card">
-   <h2>🗄️ النسخ الاحتياطي وتصفير قاعدة البيانات (Database Reset)</h2>
-   <div style="display:flex;gap:10px;flex-wrap:wrap">
-    <button class="btn btn-green" onclick="downloadBackup()">⬇️ تنزيل نسخة احتياطية كاملة (JSON Backup)</button>
-   </div>
-   <div class="danger-grid">
-    <div class="danger-box">
-     <strong style="color:#fbbf24">🧹 تصفير الطلبات والحسابات اليومية فقط</strong>
-     <p class="muted">يمسح: الطلبات (Orders)، الشيفتات، القيود المالية، سجل التتبع، والإشعارات.<br><strong style="color:#a7f3d0">يحتفظ بـ:</strong> المناطق، المطاعم، المناديب، العملاء، وحسابات الموظفين.</p>
-     <button class="btn btn-amber" onclick="resetDb('operations')">تصفير الطلبات والحسابات</button>
+   <section class="card">
+    <h2>📍 التحكم في النطاق الجغرافي (Geofence)</h2>
+    <p class="muted">حدد المسافة المسموحة للمندوب علشان يقدر يضغط «تم التسليم» عند العميل أو «تم الاستلام» عند المطعم.</p>
+    <div class="grid3">
+     <label>نطاق التسليم عند العميل (متر)
+      <input id="geoDelMeters" type="number" min="20" max="5000" value="250">
+     </label>
+     <label style="display:flex;align-items:center;gap:8px;padding-bottom:10px">
+      <input id="geoDelOn" type="checkbox"> تفعيل إلزام القرب من العميل
+     </label>
+     <label>نطاق الاستلام عند المطعم (متر)
+      <input id="geoPickMeters" type="number" min="20" max="5000" value="250">
+     </label>
+     <label style="display:flex;align-items:center;gap:8px;padding-bottom:10px">
+      <input id="geoPickOn" type="checkbox"> تفعيل إلزام القرب من المطعم
+     </label>
+     <button class="btn btn-primary" onclick="saveOpsSettings()">💾 حفظ إعدادات النطاق</button>
     </div>
-    <div class="danger-box hard">
-     <strong style="color:#f87171">⚠️ تصفير قاعدة البيانات بالكامل (Factory Reset)</strong>
-     <p class="muted">يمسح كل البيانات (المناطق، المطاعم، المناديب، العملاء، الطلبات، الحسابات).<br><strong style="color:#a7f3d0">يحتفظ فقط بـ:</strong> حسابات موظفي لوحة الإدارة.</p>
-     <button class="btn btn-red" onclick="resetDb('full')">تصفير كامل لقاعدة البيانات</button>
+   </section>
+
+   <section class="card">
+    <h2>🗄️ النسخ الاحتياطي والاستعادة (Backup & Restore) وتصفير البيانات</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+     <button class="btn btn-green" onclick="downloadBackup()">⬇️ تنزيل نسخة احتياطية كاملة (JSON)</button>
+     <label class="btn btn-primary" style="display:inline-flex;cursor:pointer;width:auto">
+      ⬆️ استعادة نسخة احتياطية (Restore JSON)
+      <input type="file" accept=".json,application/json" style="display:none" onchange="restoreBackup(this)">
+     </label>
     </div>
-   </div>
-  </section>
+    <div class="danger-grid">
+     <div class="danger-box">
+      <strong style="color:#fbbf24">🧹 تصفير الطلبات والحسابات اليومية فقط</strong>
+      <p class="muted">يمسح: الطلبات، الشيفتات، القيود المالية، سجل التتبع. يحتفظ بالمناطق والمطاعم والمناديب والعملاء والموظفين.</p>
+      <button class="btn btn-amber" onclick="resetDb('operations')">تصفير الطلبات والحسابات</button>
+     </div>
+     <div class="danger-box hard">
+      <strong style="color:#f87171">⚠️ تصفير قاعدة البيانات بالكامل (Factory Reset)</strong>
+      <p class="muted">يمسح كل البيانات (المناطق، المطاعم، المناديب، العملاء، الطلبات، الحسابات). يحتفظ بحسابات الموظفين فقط.</p>
+      <button class="btn btn-red" onclick="resetDb('full')">تصفير كامل لقاعدة البيانات</button>
+     </div>
+    </div>
+   </section>
+  </div>
+
+  <!-- TAB 2: ADMIN STAFF -->
+  <div id="tab-staff" class="tab-pane hidden">
+   <section class="card">
+    <h2>👥 إدارة مستخدمي لوحة الإدارة (/admin/)</h2>
+    <form id="staffForm" onsubmit="saveStaff(event)" class="grid3">
+     <label>معرّف الموظف (Staff ID)
+      <input id="staffId" dir="ltr" required placeholder="مثال: ahmed_ops" pattern="[A-Za-z0-9._-]{2,100}">
+     </label>
+     <label>كلمة المرور (Password)
+      <input id="staffPass" dir="ltr" required minlength="4" placeholder="كلمة سر قوية">
+     </label>
+     <label>الصلاحية (Role)
+      <select id="staffRole">
+       <option value="owner">owner — مدير عام (كل الصلاحيات)</option>
+       <option value="system-admin">system-admin — مدير النظام</option>
+       <option value="operations-manager">operations-manager — مدير عمليات</option>
+       <option value="dispatcher">dispatcher — تشغيل وتوزيع</option>
+       <option value="finance-manager">finance-manager — مدير مالي</option>
+       <option value="accountant">accountant — محاسب</option>
+       <option value="receipt-reviewer">receipt-reviewer — مراجعة الإيصالات</option>
+      </select>
+     </label>
+     <button class="btn btn-primary" type="submit">➕ إضافة / تحديث الموظف</button>
+    </form>
+    <div style="overflow-x:auto"><table><thead><tr><th>Staff ID</th><th>الصلاحية</th><th>كلمة المرور</th><th>جلسات نشطة</th><th>تحكم</th></tr></thead><tbody id="staffTable"></tbody></table></div>
+   </section>
+  </div>
+
+  <!-- TAB 3: RIDERS -->
+  <div id="tab-riders" class="tab-pane hidden">
+   <section class="card">
+    <h2>🏍️ تحكم كامل في المناديب (تعديل / باسورد / حذف إجباري)</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>المندوب</th><th>المستخدم</th><th>كلمة المرور</th><th>الهاتف</th><th>حد العهدة</th><th>الأرباح</th><th>العهدة</th><th>كم</th><th>الحالة</th><th>تحكم</th></tr></thead><tbody id="ridersTable"></tbody></table></div>
+   </section>
+  </div>
+
+  <!-- TAB 4: RESTAURANTS -->
+  <div id="tab-restaurants" class="tab-pane hidden">
+   <section class="card">
+    <h2>🍽️ تحكم كامل في المطاعم (تعديل / باسورد / نسب التوصيل / حذف إجباري)</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>المطعم</th><th>المستخدم</th><th>كلمة المرور</th><th>كود الدخول</th><th>الهاتف</th><th>النسبة (شركة/مندوب)</th><th>تحكم</th></tr></thead><tbody id="restsTable"></tbody></table></div>
+   </section>
+  </div>
+
+  <!-- TAB 5: ORDERS -->
+  <div id="tab-orders" class="tab-pane hidden">
+   <section class="card">
+    <h2>📦 تحكم كامل في الطلبات (تغيير الحالة إجبارياً / حذف)</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>الطلب</th><th>المطعم</th><th>العميل</th><th>المسافة</th><th>الحالة</th><th>تغيير الحالة</th><th>حذف</th></tr></thead><tbody id="ordersTable"></tbody></table></div>
+   </section>
+  </div>
+
+  <!-- TAB 6: ZONES & CUSTOMERS -->
+  <div id="tab-zones" class="tab-pane hidden" style="display:grid;gap:16px">
+   <section class="card">
+    <h2>🗺️ المناطق (Zones)</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>ID</th><th>الاسم</th><th>النقاط</th><th>الحالة</th><th>حذف إجباري</th></tr></thead><tbody id="zonesTable"></tbody></table></div>
+   </section>
+   <section class="card">
+    <h2>🧾 قاعدة بيانات العملاء</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>الاسم</th><th>الهاتف</th><th>العنوان</th><th>الطلبات</th><th>حذف</th></tr></thead><tbody id="customersTable"></tbody></table></div>
+   </section>
+  </div>
+ </div>
+</div>
+
+<div id="editModalBg" class="modal-bg hidden" onclick="if(event.target===this)closeModal()">
+ <div class="modal">
+  <h2 id="modalTitle">تعديل</h2>
+  <form id="modalForm" style="display:grid;gap:10px"></form>
  </div>
 </div>
 
 <script>
-const roleLabels={owner:'مدير عام (owner)','system-admin':'مدير النظام (system-admin)','operations-manager':'مدير عمليات (operations-manager)',dispatcher:'توزيع (dispatcher)','finance-manager':'مدير مالي (finance-manager)',accountant:'محاسب (accountant)','receipt-reviewer':'مراجعة إيصالات (receipt-reviewer)'};
+const roleLabels={owner:'مدير عام (owner)','system-admin':'مدير النظام','operations-manager':'مدير عمليات',dispatcher:'توزيع','finance-manager':'مدير مالي',accountant:'محاسب','receipt-reviewer':'مراجعة إيصالات'};
 let token=sessionStorage.getItem('alalamia.dev.token')||'';
+let cache=null;
 
-function showMsg(text,ok){
- const el=document.getElementById('alertBox');
- el.textContent=text;
- el.className='msg '+(ok?'msg-ok':'msg-err');
-}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function showMsg(text,ok){const el=document.getElementById('alertBox');el.textContent=text;el.className='msg '+(ok?'msg-ok':'msg-err');}
 function hideMsg(){document.getElementById('alertBox').className='msg hidden';}
+function showTab(name,btn){
+ document.querySelectorAll('.tab-pane').forEach(p=>p.classList.add('hidden'));
+ document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+ document.getElementById('tab-'+name).classList.remove('hidden');
+ if(btn)btn.classList.add('active');
+}
+function closeModal(){document.getElementById('editModalBg').classList.add('hidden');}
 
 async function req(path,opts={}){
- const res=await fetch('/api/dev-console/'+path,{
-  ...opts,
-  headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...(opts.headers||{})}
- });
+ const res=await fetch('/api/dev-console/'+path,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...(opts.headers||{})}});
  const data=await res.json().catch(()=>({}));
  if(!res.ok)throw new Error(data.error||'Request failed ('+res.status+')');
  return data;
 }
 
 async function login(e){
- e.preventDefault();
- hideMsg();
+ e.preventDefault();hideMsg();
  token=document.getElementById('tokenInput').value.trim();
- try{
-  await loadOverview();
-  sessionStorage.setItem('alalamia.dev.token',token);
- }catch(err){
-  token='';
-  showMsg('كلمة مرور المطور غير صحيحة: '+err.message,false);
- }
+ try{await loadAll();sessionStorage.setItem('alalamia.dev.token',token);}
+ catch(err){token='';showMsg('كلمة مرور المطور غير صحيحة: '+err.message,false);}
 }
-
 function logout(){
- sessionStorage.removeItem('alalamia.dev.token');
- token='';
+ sessionStorage.removeItem('alalamia.dev.token');token='';
  document.getElementById('loginCard').classList.remove('hidden');
  document.getElementById('appBody').classList.add('hidden');
- document.getElementById('logoutBtn').classList.add('hidden');
- document.getElementById('refreshBtn').classList.add('hidden');
- document.getElementById('storeBadge').classList.add('hidden');
+ ['logoutBtn','refreshBtn','storeBadge'].forEach(id=>document.getElementById(id).classList.add('hidden'));
  hideMsg();
 }
 
-async function loadOverview(){
- const data=await req('overview');
+async function loadAll(){
+ const d=await req('full-data');
+ cache=d;
  document.getElementById('loginCard').classList.add('hidden');
  document.getElementById('appBody').classList.remove('hidden');
- document.getElementById('logoutBtn').classList.remove('hidden');
- document.getElementById('refreshBtn').classList.remove('hidden');
- const sb=document.getElementById('storeBadge');
- sb.textContent='DB: '+data.store.toUpperCase();
- sb.classList.remove('hidden');
+ ['logoutBtn','refreshBtn','storeBadge'].forEach(id=>document.getElementById(id).classList.remove('hidden'));
+ document.getElementById('storeBadge').textContent='DB: '+d.store.toUpperCase();
 
- const s=data.stats;
+ document.getElementById('cntStaff').textContent=d.staffAccounts.length;
+ document.getElementById('cntRiders').textContent=d.riders.length;
+ document.getElementById('cntRests').textContent=d.restaurants.length;
+ document.getElementById('cntOrders').textContent=d.orders.length;
+
+ const s=d.stats;
  document.getElementById('statsGrid').innerHTML=[
-  ['الطلبات الكلية',s.orders],
-  ['طلبات نشطة',s.activeOrders],
-  ['المناديب',s.riders],
-  ['المطاعم',s.restaurants],
-  ['المناطق',s.zones],
-  ['العملاء',s.customers],
-  ['الشيفتات',s.shifts],
-  ['القيود المالية',s.journal]
- ].map(([label,val])=>'<div class="stat"><strong>'+val+'</strong><span>'+label+'</span></div>').join('');
+  ['الطلبات',s.orders],['طلبات نشطة',s.activeOrders],['المناديب',s.riders],['المطاعم',s.restaurants],
+  ['المناطق',s.zones],['العملاء',s.customers],['الشيفتات',s.shifts],['القيود المالية',s.journal]
+ ].map(([l,v])=>'<div class="stat"><strong>'+v+'</strong><span>'+l+'</span></div>').join('');
 
- const tbody=document.getElementById('staffTable');
- if(!data.staffAccounts.length){
-  tbody.innerHTML='<tr><td colspan="5" class="muted" style="text-align:center;padding:20px">لا يوجد موظفون مضافون بعد — أضف أول موظف من الأعلى</td></tr>';
- }else{
-  tbody.innerHTML=data.staffAccounts.map(a=>'<tr>'+
-   '<td dir="ltr" style="font-weight:800">'+escapeHtml(a.id)+'</td>'+
-   '<td><span class="badge">'+(roleLabels[a.role]||a.role)+'</span></td>'+
-   '<td>'+(a.hasPassword?'✓ مفعّلة':'—')+'</td>'+
-   '<td>'+a.activeSessions+'</td>'+
-   '<td><button class="btn btn-red" style="padding:6px 12px;font-size:.8rem" onclick="deleteStaff(\\''+escapeHtml(a.id)+'\\')">حذف</button></td>'+
-  '</tr>').join('');
- }
+ document.getElementById('geoDelMeters').value=d.opsSettings?.deliveryGeofenceMeters??250;
+ document.getElementById('geoDelOn').checked=Boolean(d.opsSettings?.enforceDeliveryGeofence);
+ document.getElementById('geoPickMeters').value=d.opsSettings?.pickupGeofenceMeters??250;
+ document.getElementById('geoPickOn').checked=Boolean(d.opsSettings?.enforcePickupGeofence);
+
+ // Staff table
+ document.getElementById('staffTable').innerHTML=d.staffAccounts.length?d.staffAccounts.map(a=>'<tr>'+
+  '<td dir="ltr"><strong>'+esc(a.id)+'</strong></td>'+
+  '<td><span class="badge">'+(roleLabels[a.role]||a.role)+'</span></td>'+
+  '<td>'+(a.hasPassword?'✓ مفعّلة':'—')+'</td><td>'+a.activeSessions+'</td>'+
+  '<td><button class="btn btn-red sm" onclick="deleteStaff(\\''+esc(a.id)+'\\')">حذف</button></td></tr>').join('')
+  :'<tr><td colspan="5" class="muted" style="text-align:center">لا يوجد موظفون</td></tr>';
+
+ // Riders table
+ document.getElementById('ridersTable').innerHTML=d.riders.length?d.riders.map(r=>'<tr>'+
+  '<td><strong>'+esc(r.name)+'</strong><br><span class="muted">'+esc(r.id)+'</span></td>'+
+  '<td dir="ltr"><code>'+esc(r.username||r.id)+'</code></td>'+
+  '<td dir="ltr"><code>'+esc(r.visiblePassword||'123456')+'</code></td>'+
+  '<td dir="ltr">'+esc(r.phone||'—')+'</td>'+
+  '<td>'+r.debtLimit+' ج</td>'+
+  '<td style="color:#4ade80;font-weight:800">'+r.earnings+' ج</td>'+
+  '<td style="color:#fbbf24;font-weight:800">'+r.cashDue+' ج</td>'+
+  '<td dir="ltr">'+r.totalKm+' km</td>'+
+  '<td><span class="badge '+(r.active?'badge-g':'badge-r')+'">'+(r.active?'نشط':'موقوف')+'</span></td>'+
+  '<td style="display:flex;gap:5px"><button class="btn btn-primary sm" onclick="editRider(\\''+esc(r.id)+'\\')">تعديل</button><button class="btn btn-red sm" onclick="delItem(\\'riders\\',\\''+esc(r.id)+'\\',\\''+esc(r.name)+'\\')">حذف</button></td></tr>').join('')
+  :'<tr><td colspan="10" class="muted" style="text-align:center">لا يوجد مناديب</td></tr>';
+
+ // Restaurants table
+ document.getElementById('restsTable').innerHTML=d.restaurants.length?d.restaurants.map(r=>'<tr>'+
+  '<td><strong>'+esc(r.name)+'</strong><br><span class="muted">'+esc(r.id)+'</span></td>'+
+  '<td dir="ltr"><code>'+esc(r.username||'—')+'</code></td>'+
+  '<td dir="ltr"><code>'+esc(r.visiblePassword||'—')+'</code></td>'+
+  '<td dir="ltr"><code>'+esc(r.accessCode.slice(0,12))+'…</code></td>'+
+  '<td dir="ltr">'+esc(r.phone||'—')+'</td>'+
+  '<td><span class="badge">'+(r.companySharePercent??30)+'% / '+(r.riderSharePercent??70)+'%</span></td>'+
+  '<td style="display:flex;gap:5px"><button class="btn btn-primary sm" onclick="editRest(\\''+esc(r.id)+'\\')">تعديل</button><button class="btn btn-red sm" onclick="delItem(\\'restaurants\\',\\''+esc(r.id)+'\\',\\''+esc(r.name)+'\\')">حذف</button></td></tr>').join('')
+  :'<tr><td colspan="7" class="muted" style="text-align:center">لا يوجد مطاعم</td></tr>';
+
+ // Orders table
+ const restName=id=>(d.restaurants.find(x=>x.id===id)?.name||id);
+ document.getElementById('ordersTable').innerHTML=d.orders.length?d.orders.map(o=>'<tr>'+
+  '<td dir="ltr"><code>'+esc(o.id.slice(0,15))+'</code></td>'+
+  '<td>'+esc(restName(o.restaurantId))+'</td>'+
+  '<td>'+esc(o.details?.customerName||'—')+'</td>'+
+  '<td dir="ltr">'+(o.distanceKm!==undefined?o.distanceKm+' km':'—')+'</td>'+
+  '<td><span class="badge">'+esc(o.status)+'</span></td>'+
+  '<td><select style="width:auto;padding:5px 8px;font-size:.8rem" onchange="setOrderStatus(\\''+esc(o.id)+'\\',this.value)">'+
+   ['queued','assigned','picked_up','delivered','cancelled','failed'].map(st=>'<option value="'+st+'" '+(o.status===st?'selected':'')+'>'+st+'</option>').join('')+
+  '</select></td>'+
+  '<td><button class="btn btn-red sm" onclick="delItem(\\'orders\\',\\''+esc(o.id)+'\\',\\''+esc(o.id)+'\\')">حذف</button></td></tr>').join('')
+  :'<tr><td colspan="7" class="muted" style="text-align:center">لا توجد طلبات</td></tr>';
+
+ // Zones & Customers
+ document.getElementById('zonesTable').innerHTML=d.zones.length?d.zones.map(z=>'<tr>'+
+  '<td dir="ltr"><code>'+esc(z.id)+'</code></td><td><strong>'+esc(z.name)+'</strong></td><td>'+z.polygon.length+'</td>'+
+  '<td><span class="badge '+(z.active?'badge-g':'badge-r')+'">'+(z.active?'نشطة':'موقوفة')+'</span></td>'+
+  '<td><button class="btn btn-red sm" onclick="delItem(\\'zones\\',\\''+esc(z.id)+'\\',\\''+esc(z.name)+'\\')">حذف إجباري</button></td></tr>').join('')
+  :'<tr><td colspan="5" class="muted" style="text-align:center">لا توجد مناطق</td></tr>';
+
+ document.getElementById('customersTable').innerHTML=d.customers.length?d.customers.map(c=>'<tr>'+
+  '<td><strong>'+esc(c.name)+'</strong></td><td dir="ltr"><code>'+esc(c.phone)+'</code></td><td>'+esc(c.address)+'</td><td>'+c.orderCount+'</td>'+
+  '<td><button class="btn btn-red sm" onclick="delItem(\\'customers\\',\\''+esc(c.id)+'\\',\\''+esc(c.name)+'\\')">حذف</button></td></tr>').join('')
+  :'<tr><td colspan="5" class="muted" style="text-align:center">لا يوجد عملاء</td></tr>';
 }
 
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function saveOpsSettings(){
+ hideMsg();
+ try{
+  await req('ops-settings',{method:'POST',body:JSON.stringify({
+   deliveryGeofenceMeters:Number(document.getElementById('geoDelMeters').value),
+   enforceDeliveryGeofence:document.getElementById('geoDelOn').checked,
+   pickupGeofenceMeters:Number(document.getElementById('geoPickMeters').value),
+   enforcePickupGeofence:document.getElementById('geoPickOn').checked
+  })});
+  showMsg('تم حفظ إعدادات النطاق الجغرافي بنجاح ✓',true);
+  await loadAll();
+ }catch(err){showMsg(err.message,false);}
+}
 
 async function saveStaff(e){
- e.preventDefault();
- hideMsg();
- const staffId=document.getElementById('staffId').value.trim();
- const password=document.getElementById('staffPass').value;
- const role=document.getElementById('staffRole').value;
+ e.preventDefault();hideMsg();
  try{
-  await req('staff',{method:'POST',body:JSON.stringify({staffId,password,role})});
+  const staffId=document.getElementById('staffId').value.trim();
+  await req('staff',{method:'POST',body:JSON.stringify({staffId,password:document.getElementById('staffPass').value,role:document.getElementById('staffRole').value})});
   document.getElementById('staffForm').reset();
-  showMsg('تم حفظ حساب الموظف «'+staffId+'» بنجاح ✓ — يقدر يدخل دلوقتي على /admin/',true);
-  await loadOverview();
+  showMsg('تم حفظ الموظف «'+staffId+'» بنجاح ✓',true);
+  await loadAll();
  }catch(err){showMsg(err.message,false);}
 }
-
 async function deleteStaff(id){
- if(!confirm('هل أنت متأكد من حذف حساب الموظف «'+id+'»؟'))return;
- hideMsg();
- try{
-  await req('staff/'+encodeURIComponent(id),{method:'DELETE'});
-  showMsg('تم حذف حساب الموظف «'+id+'» بنجاح.',true);
-  await loadOverview();
- }catch(err){showMsg(err.message,false);}
+ if(!confirm('حذف الموظف «'+id+'»؟'))return;
+ try{await req('staff/'+encodeURIComponent(id),{method:'DELETE'});showMsg('تم الحذف ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function delItem(kind,id,label){
+ if(!confirm('تحذير: حذف إجباري لـ «'+label+'» من قاعدة البيانات؟'))return;
+ try{await req(kind+'/'+encodeURIComponent(id),{method:'DELETE'});showMsg('تم الحذف الإجباري لـ «'+label+'» ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function setOrderStatus(id,status){
+ try{await req('orders/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({status})});showMsg('تم تحديث حالة الطلب إلى '+status+' ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+
+function editRider(id){
+ const r=cache.riders.find(x=>x.id===id);if(!r)return;
+ document.getElementById('modalTitle').textContent='تعديل المندوب: '+r.name;
+ const f=document.getElementById('modalForm');
+ f.innerHTML='<label>الاسم<input id="er_name" value="'+esc(r.name)+'" required></label>'+
+  '<label>اسم المستخدم<input id="er_user" dir="ltr" value="'+esc(r.username||'')+'"></label>'+
+  '<label>كلمة المرور (ظاهرة)<input id="er_pass" dir="ltr" value="'+esc(r.visiblePassword||'')+'" placeholder="اتركه فارغاً للإبقاء"></label>'+
+  '<label>الهاتف<input id="er_phone" dir="ltr" value="'+esc(r.phone||'')+'"></label>'+
+  '<label>حد العهدة (ج)<input id="er_limit" type="number" value="'+r.debtLimit+'" required></label>'+
+  '<label style="display:flex;align-items:center;gap:8px"><input id="er_active" type="checkbox" '+(r.active?'checked':'')+'> الحساب نشط</label>'+
+  '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn btn-primary" type="submit">حفظ التعديلات</button><button class="btn btn-ghost" type="button" onclick="closeModal()">إلغاء</button></div>';
+ f.onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   await req('riders/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({
+    name:document.getElementById('er_name').value,
+    username:document.getElementById('er_user').value,
+    password:document.getElementById('er_pass').value,
+    phone:document.getElementById('er_phone').value,
+    debtLimit:Number(document.getElementById('er_limit').value),
+    active:document.getElementById('er_active').checked
+   })});
+   closeModal();showMsg('تم تحديث بيانات المندوب ✓',true);await loadAll();
+  }catch(err){showMsg(err.message,false);}
+ };
+ document.getElementById('editModalBg').classList.remove('hidden');
+}
+
+function editRest(id){
+ const r=cache.restaurants.find(x=>x.id===id);if(!r)return;
+ document.getElementById('modalTitle').textContent='تعديل المطعم: '+r.name;
+ const f=document.getElementById('modalForm');
+ f.innerHTML='<label>الاسم<input id="es_name" value="'+esc(r.name)+'" required></label>'+
+  '<label>اسم المستخدم لبوابة المطعم<input id="es_user" dir="ltr" value="'+esc(r.username||'')+'"></label>'+
+  '<label>كلمة المرور (ظاهرة)<input id="es_pass" dir="ltr" value="'+esc(r.visiblePassword||'')+'" placeholder="اتركه فارغاً للإبقاء"></label>'+
+  '<label>الهاتف<input id="es_phone" dir="ltr" value="'+esc(r.phone||'')+'"></label>'+
+  '<label>نسبة الشركة من التوصيل (%)<input id="es_co" type="number" min="0" max="100" value="'+(r.companySharePercent??30)+'"></label>'+
+  '<label>نسبة المندوب من التوصيل (%)<input id="es_ri" type="number" min="0" max="100" value="'+(r.riderSharePercent??70)+'"></label>'+
+  '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn btn-primary" type="submit">حفظ التعديلات</button><button class="btn btn-ghost" type="button" onclick="closeModal()">إلغاء</button></div>';
+ f.onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   await req('restaurants/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({
+    name:document.getElementById('es_name').value,
+    username:document.getElementById('es_user').value,
+    password:document.getElementById('es_pass').value,
+    phone:document.getElementById('es_phone').value,
+    companySharePercent:Number(document.getElementById('es_co').value),
+    riderSharePercent:Number(document.getElementById('es_ri').value)
+   })});
+   closeModal();showMsg('تم تحديث بيانات المطعم ونسب التوصيل ✓',true);await loadAll();
+  }catch(err){showMsg(err.message,false);}
+ };
+ document.getElementById('editModalBg').classList.remove('hidden');
 }
 
 async function resetDb(mode){
  hideMsg();
  if(mode==='operations'){
-  if(!confirm('تأكيد: هيتم تصفير كل الطلبات والشيفتات والحسابات اليومية (مع الاحتفاظ بالمناطق والمطاعم والمناديب والموظفين). متابعة؟'))return;
+  if(!confirm('تأكيد تصفير الطلبات والحسابات اليومية فقط؟'))return;
  }else{
-  const check=prompt('تحذير: ده هيمسح كل المناطق والمطاعم والمناديب والعملاء والطلبات! اكتب RESET للتأكيد:');
-  if(check!=='RESET'){showMsg('تم إلغاء التصفير الكامل.',false);return;}
+  if(prompt('اكتب RESET لتأكيد التصفير الكامل:')!=='RESET'){showMsg('تم الإلغاء.',false);return;}
  }
- try{
-  await req('reset',{method:'POST',body:JSON.stringify({mode})});
-  showMsg(mode==='operations'?'تم تصفير الطلبات والحسابات بنجاح ✓ (المناطق والمطاعم والمناديب سليمة)':'تم التصفير الكامل لقاعدة البيانات بنجاح ✓',true);
-  await loadOverview();
- }catch(err){showMsg(err.message,false);}
+ try{await req('reset',{method:'POST',body:JSON.stringify({mode})});showMsg('تم التصفير بنجاح ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
 }
 
 async function downloadBackup(){
@@ -362,16 +540,28 @@ async function downloadBackup(){
   if(!res.ok)throw new Error('تعذر تنزيل النسخة الاحتياطية');
   const blob=await res.blob();
   const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;
-  a.download='alalamia-backup-'+new Date().toISOString().slice(0,10)+'.json';
-  a.click();
+  const a=document.createElement('a');a.href=url;a.download='alalamia-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
   URL.revokeObjectURL(url);
-  showMsg('تم تنزيل النسخة الاحتياطية بنجاح ✓',true);
+  showMsg('تم تنزيل النسخة الاحتياطية الكاملة بنجاح ✓',true);
  }catch(err){showMsg(err.message,false);}
 }
 
-if(token){loadOverview().catch(()=>logout());}
+async function restoreBackup(input){
+ const file=input.files?.[0];
+ input.value='';
+ if(!file)return;
+ if(!confirm('تحذير: استعادة النسخة الاحتياطية ستستبدل البيانات الحالية بالكامل ببيانات الملف «'+file.name+'». متابعة؟'))return;
+ hideMsg();
+ try{
+  const text=await file.text();
+  const backup=JSON.parse(text);
+  await req('restore',{method:'POST',body:JSON.stringify({backup})});
+  showMsg('تمت استعادة قاعدة البيانات من النسخة الاحتياطية بنجاح ✓',true);
+  await loadAll();
+ }catch(err){showMsg('فشل استعادة النسخة الاحتياطية: '+err.message,false);}
+}
+
+if(token){loadAll().catch(()=>logout());}
 </script>
 </body>
 </html>`

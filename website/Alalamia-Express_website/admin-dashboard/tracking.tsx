@@ -81,12 +81,23 @@ export function LiveTracking({state,t,locale,act,connected,canSimulate,financeVi
  <div className="tracking-controls">{select(t('Rider status','حالة المندوب'),status,setStatus,Object.entries(statusText).map(([id,[en,ar]])=>({id,name:t(en,ar)})),t('All statuses','كل الحالات'))}{select(t('Restaurant','المطعم'),restaurant,setRestaurant,state.restaurants,t('All restaurants','كل المطاعم'))}{select(t('Zone','المنطقة'),zone,setZone,state.zones,t('All zones','كل المناطق'))}</div>
  <TrackingMap markers={markers} zones={boundaries.filter(z=>!zone||z.id===zone)} label={t('Rider and restaurant locations','مواقع المندوبين والمطاعم')} simulationLabel={t('Simulation map · no Google Maps connection','خريطة محاكاة · لا يوجد اتصال بخرائط Google')} onMarker={setSelected}/>
  <div className="line">{Object.entries(statusText).map(([key,[en,ar]])=><span className="badge" key={key} style={{background:colors[key as TrackingStatus],color:'white'}}>{t(en,ar)}</span>)}</div>
- <div className="line">{shown.map(row=><button key={row.r.id} className="btn" aria-pressed={row.r.id===selected} onClick={()=>setSelected(row.r.id)}>{row.r.name}</button>)}</div>
+ <div className="line">{shown.map(row=>{
+  const wd=walletDetails(state,row.r.id)
+  return <button key={row.r.id} className="btn" aria-pressed={row.r.id===selected} onClick={()=>setSelected(row.r.id)}>
+   <span>{row.r.name}</span>
+   {financeVisible&&<span className="badge good" style={{marginInlineStart:6}}>{Math.round(wd.earningsMinor/100)} ج</span>}
+  </button>
+ })}</div>
  {inspected&&<article className="tracking-detail stack" aria-live="polite"><strong>{inspected.r.name}</strong><dl>
  <dt>{t('Rider ID','رقم المندوب')}</dt><dd>{inspected.r.id}</dd><dt>{t('Status','الحالة')}</dt><dd>{t(statusText[inspected.status][0],statusText[inspected.status][1])}</dd>
  <dt>{t('Assigned zone','المنطقة المخصصة')}</dt><dd>{state.zones.find(z=>z.id===inspected.r.zone)?.name??inspected.r.zone}</dd><dt>{t('Current order','الطلب الحالي')}</dt><dd>{inspected.order?.id??'—'}</dd>
  <dt>{t('Last update','آخر تحديث')}</dt><dd>{inspected.r.location?.timestamp?format(inspected.r.location.timestamp,locale):'—'} · {inspected.r.location?.source==='gps'?'GPS':t('Simulated','محاكاة')}</dd>
- {financeVisible&&<><dt>{t('Wallet liability','التزام المحفظة')}</dt><dd>{new Intl.NumberFormat(locale,{style:'currency',currency:'EGP'}).format(walletDetails(state,inspected.r.id).liabilityMinor/100)}</dd></>}
+ <dt>{t('Total distance','إجمالي المسافة')}</dt><dd dir="ltr">{Number(state.orders.filter(o=>o.riderId===inspected.r.id&&o.status==='delivered').reduce((sum,o)=>sum+(o.distanceKm??0),0).toFixed(2))} km</dd>
+ {financeVisible&&<>
+  <dt>{t('Live earnings','أرباح المندوب (لايف)')}</dt><dd style={{color:'#15803d',fontWeight:800}}>{new Intl.NumberFormat(locale,{style:'currency',currency:'EGP'}).format(walletDetails(state,inspected.r.id).earningsMinor/100)}</dd>
+  <dt>{t('Cash held','العهدة (النقد لدى المندوب)')}</dt><dd>{new Intl.NumberFormat(locale,{style:'currency',currency:'EGP'}).format(walletDetails(state,inspected.r.id).cashMinor/100)}</dd>
+  <dt>{t('Wallet liability','التزام المحفظة')}</dt><dd>{new Intl.NumberFormat(locale,{style:'currency',currency:'EGP'}).format(walletDetails(state,inspected.r.id).liabilityMinor/100)}</dd>
+ </>}
  {inspected.r.outsideSince!==undefined&&<><dt>{t('Outside for','مدة الخروج')}</dt><dd>{Math.max(0,Math.floor((now-inspected.r.outsideSince)/1000))} s</dd></>}</dl></article>}
  </section>
  {state.simulator&&canSimulate&&rider&&<section className="panel stack"><div className="line spread"><h2>{t('Development location simulator','محاكي الموقع للتطوير')}</h2><span className="badge warn">{t('Simulated GPS','GPS محاكى')}</span></div>

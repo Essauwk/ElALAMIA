@@ -191,7 +191,7 @@ function Admin(){
   const fields=[field('name',name),field('zone',zone,'select',zoneOptions)]
   if(isRider)fields.push(
    field('username',t('App username','اسم المستخدم للتطبيق'),undefined,undefined,true),
-   field('password',id?t('New app password (leave empty to keep)','كلمة مرور جديدة (اتركه فارغاً للإبقاء)'):t('App password (default: 123456)','كلمة المرور للتطبيق (افتراضي: 123456)'),'password',undefined,true),
+   field('password',t('App password (visible to admin)','كلمة المرور للتطبيق (ظاهرة للإدارة)'),undefined,undefined,true),
    field('phone',t('Phone','رقم الهاتف'),undefined,undefined,true),
    field('active',t('Active','نشط'),'checkbox'),
    field('available',t('Available','متاح'),'checkbox'),
@@ -200,10 +200,15 @@ function Admin(){
   else fields.push(
    field('phone',t('Restaurant phone (for rider calls)','رقم هاتف المطعم (لاتصال المندوب)'),undefined,undefined,true),
    field('username',t('Portal username (optional)','اسم المستخدم لبوابة المطعم (اختياري)'),undefined,undefined,true),
-   field('password',id?t('New portal password (leave empty to keep)','كلمة مرور جديدة للمطعم (اتركه فارغاً للإبقاء)'):t('Portal password (optional)','كلمة مرور بوابة المطعم (اختياري)'),'password',undefined,true)
+   field('password',t('Portal password (visible to admin)','كلمة مرور بوابة المطعم (ظاهرة للإدارة)'),undefined,undefined,true),
+   field('companySharePercent',t('Company share of delivery (%)','نسبة الشركة من التوصيل (%)'),'number',undefined,true),
+   field('riderSharePercent',t('Rider share of delivery (%)','نسبة المندوب من التوصيل (%)'),'number',undefined,true)
   )
   const label=isRider?rider:t('Restaurant','المطعم')
-  setModal({title:(id?t('Edit','تعديل'):t('Add','إضافة'))+' · '+label,fields,restaurantLocation:!isRider,values:{active:true,available:true,debtLimit:500,zone:zoneOptions[0]?.value,...record,password:''},submit:data=>mutate(resource+(id?'/'+id:''),data,id?'PUT':'POST')})
+  const defaults=isRider
+   ?{active:true,available:true,debtLimit:500,zone:zoneOptions[0]?.value,...record,password:String(record?.visiblePassword??'')}
+   :{companySharePercent:30,riderSharePercent:70,zone:zoneOptions[0]?.value,...record,password:String(record?.visiblePassword??'')}
+  setModal({title:(id?t('Edit','تعديل'):t('Add','إضافة'))+' · '+label,fields,restaurantLocation:!isRider,values:defaults,submit:data=>mutate(resource+(id?'/'+id:''),data,id?'PUT':'POST')})
  }
  const revenue=t('Revenue','الإيرادات'),expenses=t('Expenses','المصروفات'),profit=t('Net profit','صافي الربح')
  const metric=(label:string,value:ReactNode,Icon:typeof Bike)=><article className="panel stack metric" key={label}><div className="line spread"><span className="small muted">{label}</span><Icon/></div><strong>{value}</strong></article>
@@ -238,7 +243,7 @@ function Admin(){
  const selected=pages.find(p=>p[0]===page)!
  const title=t(selected[1],selected[2])
  const mins=(value?:number)=>value===undefined?'—':(value/60000).toFixed(1)+' '+t('min','د')
- const orderTable=(orders:Order[])=><Table empty={empty} headers={[t('Order','الطلب'),t('Restaurant','المطعم'),statusLabel,rider,t('Created','الإنشاء'),t('Pickup','الاستلام'),t('Delivery','التسليم'),t('ETA / actual','المتوقع / الفعلي'),actions]} rows={orders.map(o=>({id:o.id,cells:[<span title={o.id}>{o.id.slice(0,16)}</span>,restaurantName(o.restaurantId),orderStatus(o),riderName(o.riderId??o.offer?.riderId),date(o.created),date(o.pickedUp),date(o.delivered),mins(o.estimate)+' / '+mins(o.actual),!can('dispatch')||finished(o)||o.status==='picked_up'?'—':<button className="btn danger" onClick={()=>setModal({title:t('Cancel order','إلغاء الطلب'),fields:[field('reason',t('Reason','السبب'))],submit:data=>mutate('cancel-order/'+o.id,data)})}>{t('Cancel order','إلغاء الطلب')}</button>]}))}/>
+ const orderTable=(orders:Order[])=><Table empty={empty} headers={[t('Order','الطلب'),t('Restaurant','المطعم'),statusLabel,rider,t('Distance','المسافة'),t('Created','الإنشاء'),t('Pickup','الاستلام'),t('Delivery','التسليم'),t('ETA / actual','المتوقع / الفعلي'),actions]} rows={orders.map(o=>({id:o.id,cells:[<span title={o.id}>{o.id.slice(0,16)}</span>,restaurantName(o.restaurantId),orderStatus(o),riderName(o.riderId??o.offer?.riderId),o.distanceKm!==undefined?<code dir="ltr">{o.distanceKm} km</code>:'—',date(o.created),date(o.pickedUp),date(o.delivered),mins(o.estimate)+' / '+mins(o.actual),!can('dispatch')||finished(o)||o.status==='picked_up'?'—':<button className="btn danger" onClick={()=>setModal({title:t('Cancel order','إلغاء الطلب'),fields:[field('reason',t('Reason','السبب'))],submit:data=>mutate('cancel-order/'+o.id,data)})}>{t('Cancel order','إلغاء الطلب')}</button>]}))}/>
  const chart=(data:{label:string;value:number}[],label:string,integer=false)=><div className="chart" dir="ltr"><ResponsiveContainer width="100%" height={220}><BarChart data={data}><CartesianGrid vertical={false} stroke="#e6edf7"/><XAxis dataKey="label" tickLine={false}/><YAxis allowDecimals={!integer} tickLine={false}/><Tooltip/><Bar dataKey="value" name={label} fill="#2676ed" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div>
  function render(){
   if(!financeVisible&&['wallets','accounts','profit'].includes(page))return <p>{t('Finance access required','يلزم تصريح مالي')}</p>
@@ -263,14 +268,16 @@ function Admin(){
    </article>)}</section></>
    case 'riders':{
     const options=[{value:'available',label:t('Available','متاح')},{value:'unavailable',label:t('Unavailable','غير متاح')},{value:'suspended',label:t('Suspended','موقوف')}]
-    return <section className="panel stack"><div className="line spread">{search(options)}{can('operations')&&add(t('Add rider','إضافة مندوب'),()=>entity('riders'))}</div><Table empty={empty} headers={['ID',name,t('Username','اسم المستخدم'),zone,statusLabel,t('Delivered','التسليمات'),t('Avg. travel','متوسط الرحلة'),actions]} rows={state.riders.flatMap(r=>{
+    return <section className="panel stack"><div className="line spread">{search(options)}{can('operations')&&add(t('Add rider','إضافة مندوب'),()=>entity('riders'))}</div><Table empty={empty} headers={['ID',name,t('Username','المستخدم'),t('Password','كلمة المرور'),zone,statusLabel,t('Earnings','الأرباح'),t('Total km','المسافة'),t('Delivered','التسليمات'),actions]} rows={state.riders.flatMap(r=>{
      const key=r.active?availableRiders.includes(r)?'available':'unavailable':'suspended'
      if(!match(r.id,r.name,r.username,zoneName(r.zone))||(filter&&key!==filter))return []
      const done=delivered.filter(o=>o.riderId===r.id)
-     return [{id:r.id,cells:[r.id,r.name,<code dir="ltr">{r.username??r.id}</code>,zoneName(r.zone),<Tag tone={r.active?availableRiders.includes(r)?'good':'':'warn'}>{options.find(x=>x.value===key)?.label}</Tag>,done.length,mins(done.length?done.reduce((sum,o)=>sum+(o.actual??0),0)/done.length:undefined),can('operations')?<div className="line">{editButtons(()=>entity('riders',r),()=>remove('riders',r.id,r.name))}<button className="btn" onClick={()=>r.active?confirm(t('Suspend rider','إيقاف المندوب'),r.name,()=>mutate('riders/'+r.id,{...r,active:false},'PUT')):void quick('riders/'+r.id,{...r,active:true,available:true},'PUT')}>{r.active?t('Suspend','إيقاف'):t('Activate','تنشيط')}</button></div>:'—']}]
+     const wd=walletDetails(state,r.id)
+     const totalKm=Number(done.reduce((sum,o)=>sum+(o.distanceKm??0),0).toFixed(1))
+     return [{id:r.id,cells:[r.id,r.name,<code dir="ltr">{r.username??r.id}</code>,<code dir="ltr" style={{background:'#f1f5f9',padding:'2px 7px',borderRadius:6}}>{r.visiblePassword??'123456'}</code>,zoneName(r.zone),<Tag tone={r.active?availableRiders.includes(r)?'good':'':'warn'}>{options.find(x=>x.value===key)?.label}</Tag>,<strong style={{color:'#15803d'}}>{money(wd.earningsMinor/100,locale)}</strong>,<code dir="ltr">{totalKm} km</code>,done.length,can('operations')?<div className="line">{editButtons(()=>entity('riders',r),()=>remove('riders',r.id,r.name))}<button className="btn" onClick={()=>r.active?confirm(t('Suspend rider','إيقاف المندوب'),r.name,()=>mutate('riders/'+r.id,{...r,active:false},'PUT')):void quick('riders/'+r.id,{...r,active:true,available:true},'PUT')}>{r.active?t('Suspend','إيقاف'):t('Activate','تنشيط')}</button></div>:'—']}]
     })}/></section>
    }
-   case 'restaurants':return <section className="panel stack"><div className="line spread">{search()}{can('accounts')&&add(t('Add restaurant','إضافة مطعم'),()=>entity('restaurants'))}</div><Table empty={empty} headers={['ID',name,t('Username','اسم المستخدم'),t('Phone','الهاتف'),zone,actions]} rows={state.restaurants.filter(x=>match(x.id,x.name,x.username,x.phone,zoneName(x.zone))).map(x=>({id:x.id,cells:[x.id,<div className="line">{x.logo&&<img src={x.logo} alt={x.name} className="table-rest-logo"/>}<strong>{x.name}</strong></div>,x.username?<code dir="ltr">{x.username}</code>:'—',x.phone?<code dir="ltr">{x.phone}</code>:'—',zoneName(x.zone),can('accounts')?<div className="line">{editButtons(()=>entity('restaurants',x),()=>remove('restaurants',x.id,x.name))}<button className="btn" onClick={()=>void api<{token:string}>('admin/access/'+x.id).then(result=>{setModal({title:t('Restaurant access code','رمز دخول المطعم'),detail:result.token})}).catch(e=>setError(e.message))}>{t('Access code','رمز الدخول')}</button></div>:'—']}))}/></section>
+   case 'restaurants':return <section className="panel stack"><div className="line spread">{search()}{can('accounts')&&add(t('Add restaurant','إضافة مطعم'),()=>entity('restaurants'))}</div><Table empty={empty} headers={['ID',name,t('Username','المستخدم'),t('Password','كلمة المرور'),t('Phone','الهاتف'),t('Split (Co/Rider)','النسبة (شركة/مندوب)'),zone,actions]} rows={state.restaurants.filter(x=>match(x.id,x.name,x.username,x.phone,zoneName(x.zone))).map(x=>({id:x.id,cells:[x.id,<div className="line">{x.logo&&<img src={x.logo} alt={x.name} className="table-rest-logo"/>}<strong>{x.name}</strong></div>,x.username?<code dir="ltr">{x.username}</code>:'—',x.visiblePassword?<code dir="ltr" style={{background:'#f1f5f9',padding:'2px 7px',borderRadius:6}}>{x.visiblePassword}</code>:'—',x.phone?<code dir="ltr">{x.phone}</code>:'—',<Tag>{`${x.companySharePercent??(x.riderSharePercent!==undefined?100-x.riderSharePercent:30)}% / ${x.riderSharePercent??(x.companySharePercent!==undefined?100-x.companySharePercent:70)}%`}</Tag>,zoneName(x.zone),can('accounts')?<div className="line">{editButtons(()=>entity('restaurants',x),()=>remove('restaurants',x.id,x.name))}<button className="btn" onClick={()=>void api<{token:string}>('admin/access/'+x.id).then(result=>{setModal({title:t('Restaurant access code','رمز دخول المطعم'),detail:result.token})}).catch(e=>setError(e.message))}>{t('Access code','رمز الدخول')}</button></div>:'—']}))}/></section>
    case 'zones':return <>{zoneEditor&&<ZoneEditor key={zoneEditor.zone?.id??'new'} zone={zoneEditor.zone} t={t} save={mutate} cancel={()=>setZoneEditor(undefined)}/>}<section className="panel stack"><div className="line spread">{search()}{can('operations')&&add(t('Draw zone','رسم منطقة'),()=>setZoneEditor({}))}</div><Table empty={empty} headers={['ID',name,statusLabel,t('Vertices','النقاط'),t('Riders','المندوبون'),t('Restaurants','المطاعم'),actions]} rows={state.zones.filter(x=>match(x.id,x.name)).map(x=>({id:x.id,cells:[x.id,x.name,<Tag tone={x.active===false?'warn':'good'}>{x.active===false?t('Inactive','غير نشطة'):t('Active','نشطة')}</Tag>,x.polygon.length,state.riders.filter(r=>r.zone===x.id).length,state.restaurants.filter(r=>r.zone===x.id).length,can('operations')?<div className="line">{editButtons(()=>setZoneEditor({zone:x}),()=>remove('zones',x.id,x.name))}</div>:'—']}))}/></section></>
    case 'shifts':return <section className="panel stack"><div className="line spread">{search()}{can('dispatch')&&add(t('Start shift','بدء وردية'),()=>setModal({title:t('Start shift','بدء وردية'),fields:[field('riderId',rider,'select',riderOptions)],submit:data=>mutate('shifts',{...data,action:'start'})}))}</div><Table empty={empty} headers={[rider,t('Start','البداية'),t('End','النهاية'),actions]} rows={state.shifts.slice().reverse().filter(x=>match(x.riderId,riderName(x.riderId))).map(x=>({id:x.id,cells:[riderName(x.riderId),date(x.start),date(x.end),x.end||!can('dispatch')?'—':<button className="btn" onClick={()=>confirm(t('End shift','إنهاء الوردية'),riderName(x.riderId),()=>mutate('shifts',{riderId:x.riderId,action:'end'}))}>{t('End shift','إنهاء الوردية')}</button>]}))}/></section>
    case 'wallets':
@@ -356,8 +363,47 @@ function Admin(){
      <CustomerCenter t={t} locale={locale} restaurants={state.restaurants} staffReview={staff?.review}/>
     </>
    }
-   case 'notifications':return <section className="panel stack"><div className="line spread">{search()}<button className="btn" disabled={!unread||!can('dispatch')} onClick={()=>void quick('notices/read',{})}>{t('Mark all as read','تحديد الكل كمقروء')}</button></div><Table empty={empty} headers={[t('Time','الوقت'),t('Event','الحدث'),rider,t('Reference','المرجع')]} rows={notices.filter(x=>match(x.order,x.label,x.kind,x.riderId,riderName(x.riderId))).map(x=>({id:x.id,cells:[date(x.at),<Tag tone={x.at>readAt?'warn':''}>{x.label}</Tag>,riderName(x.riderId),x.order]}))}/></section>
-   case 'settings':return <section className="panel stack"><h2>{t('Workspace preferences','تفضيلات مساحة العمل')}</h2><label>{t('Display language','لغة العرض')}<select value={ar?'ar':'en'} onChange={e=>setAr(e.target.value==='ar')}><option value="en">English</option><option value="ar">العربية</option></select></label>{staff&&<p>{staff.role}</p>}<div><button className="btn" onClick={staffSignIn}>{staff?t('Sign out','تسجيل الخروج'):t('Staff sign-in','دخول الموظفين')}</button></div></section>
+   case 'notifications':{
+    const openNotice=(n:{kind:string;order:string;riderId?:string})=>{
+     const k=n.kind
+     let target:Page='orders'
+     let q=n.order
+     if(['wallet_limit','settlement_pending','settlement_approved'].includes(k)){target='wallets';q=n.riderId?riderName(n.riderId):''}
+     else if(['finance_unconfigured','finance_pending'].includes(k)){target='accounts';q=''}
+     else if(k==='receipt_review'){target='customers';q=''}
+     else if(['zone_exit','zone_entry','stale','offline','online','return_required'].includes(k)){target='live';q=''}
+     location.hash=target
+     setPage(target)
+     setTimeout(()=>{if(q)setQuery(q)},60)
+    }
+    return <section className="panel stack"><div className="line spread">{search()}<button className="btn" disabled={!unread||!can('dispatch')} onClick={()=>void quick('notices/read',{})}>{t('Mark all as read','تحديد الكل كمقروء')}</button></div><Table empty={empty} headers={[t('Time','الوقت'),t('Event','الحدث'),rider,t('Reference','المرجع'),actions]} rows={notices.filter(x=>match(x.order,x.label,x.kind,x.riderId,riderName(x.riderId))).map(x=>({id:x.id,cells:[date(x.at),<Tag tone={x.at>readAt?'warn':''}>{x.label}</Tag>,riderName(x.riderId),x.order,<button className="btn primary" style={{padding:'5px 12px',fontSize:'.8rem'}} onClick={()=>openNotice(x)}>{t('Open','فتح')}</button>]}))}/></section>
+   }
+   case 'settings':{
+    const ops=state.opsSettings??{deliveryGeofenceMeters:250,enforceDeliveryGeofence:true,pickupGeofenceMeters:250,enforcePickupGeofence:true}
+    return <div className="stack">
+     <section className="panel stack"><h2>{t('Workspace preferences','تفضيلات مساحة العمل')}</h2><label>{t('Display language','لغة العرض')}<select value={ar?'ar':'en'} onChange={e=>setAr(e.target.value==='ar')}><option value="en">English</option><option value="ar">العربية</option></select></label>{staff&&<p>{staff.role}</p>}<div><button className="btn" onClick={staffSignIn}>{staff?t('Sign out','تسجيل الخروج'):t('Staff sign-in','دخول الموظفين')}</button></div></section>
+     {can('operations')&&<section className="panel stack">
+      <h2>{t('Delivery & Pickup Geofence Controls','التحكم في نطاق الاستلام والتسليم (Geofence)')}</h2>
+      <p className="small muted">{t('Prevent couriers from marking an order delivered unless they are within the configured radius of the customer.','منع المندوب من الضغط على «تم التسليم» إلا إذا كان داخل المسافة المحددة من العميل (افتراضي ٢٥٠ متر).')}</p>
+      <div className="fields">
+       <label>{t('Delivery radius from customer (meters)','نطاق التسليم من العميل (بالمتر)')}
+        <input type="number" min={20} max={5000} defaultValue={ops.deliveryGeofenceMeters??250} onBlur={e=>void quick('ops-settings',{deliveryGeofenceMeters:Number(e.target.value)},'PUT')}/>
+       </label>
+       <label className="line" style={{alignSelf:'end',paddingBottom:10}}>
+        <input type="checkbox" checked={Boolean(ops.enforceDeliveryGeofence)} onChange={e=>void quick('ops-settings',{enforceDeliveryGeofence:e.target.checked},'PUT')}/>
+        {t('Enforce customer proximity on delivery','إلزام القرب من العميل عند التسليم')}
+       </label>
+       <label>{t('Pickup radius from restaurant (meters)','نطاق الاستلام من المطعم (بالمتر)')}
+        <input type="number" min={20} max={5000} defaultValue={ops.pickupGeofenceMeters??250} onBlur={e=>void quick('ops-settings',{pickupGeofenceMeters:Number(e.target.value)},'PUT')}/>
+       </label>
+       <label className="line" style={{alignSelf:'end',paddingBottom:10}}>
+        <input type="checkbox" checked={Boolean(ops.enforcePickupGeofence)} onChange={e=>void quick('ops-settings',{enforcePickupGeofence:e.target.checked},'PUT')}/>
+        {t('Enforce restaurant proximity on pickup','إلزام القرب من المطعم عند الاستلام')}
+       </label>
+      </div>
+     </section>}
+    </div>
+   }
   }
  }
  if(signIn)return <main className="content stack"><section className="panel stack"><div className="line"><img src="./logo.png" alt="Alalamia Express" className="login-logo"/><h1>{t('Staff sign-in','دخول الموظفين')}</h1></div>

@@ -670,18 +670,18 @@ export async function handleFlutterRequest(req:IncomingMessage,res:ServerRespons
      return true
     }
     const rest=next.restaurants.find(x=>x.id===order.restaurantId)
-    const checkNear=(target:Coordinate|undefined,meters:number,msg:string)=>{
-     if(!opts.enforceGeofence)return null
-     if(!r.location||!target||distance(r.location,target)>meters)return msg
-     return null
-    }
     if(action==='arrived'){
      if(order.status!=='assigned'){
       sendJson(res,409,{error:'الحالة الحالية لا تسمح بهذه الخطوة'})
       return true
      }
-     const geoErr=checkNear(rest?.position,250,'لازم تكون قريب من المطعم (٢٥٠ متر) علشان تسجل الوصول')
-     if(geoErr){sendJson(res,422,{error:geoErr});return true}
+     const pickupRadius=next.opsSettings?.pickupGeofenceMeters??250
+     const enforcePickup=next.opsSettings?.enforcePickupGeofence??opts.enforceGeofence
+     if(enforcePickup&&rest?.position&&(!r.location||distance(r.location,rest.position)>pickupRadius)){
+      const curDist=r.location?Math.round(distance(r.location,rest.position)):null
+      sendJson(res,422,{error:`لازم تكون قريب من المطعم (${pickupRadius} متر) علشان تسجل الوصول${curDist!==null?` (المسافة الحالية: ${curDist} متر)`:''}`})
+      return true
+     }
      order.arrivedRestaurantAt=now
     }else if(action==='picked-up'){
      if(order.status!=='assigned'){
@@ -693,27 +693,46 @@ export async function handleFlutterRequest(req:IncomingMessage,res:ServerRespons
       sendJson(res,409,{error:`لازم المطعم يدخّل كود الاستلام (${expected}) عنده الأول لتأكيد الأمان`})
       return true
      }
-     const geoErr=checkNear(rest?.position,300,'لازم تكون جوه نطاق المطعم علشان تسجل الاستلام')
-     if(geoErr){sendJson(res,422,{error:geoErr});return true}
+     const pickupRadius=next.opsSettings?.pickupGeofenceMeters??300
+     const enforcePickup=next.opsSettings?.enforcePickupGeofence??opts.enforceGeofence
+     if(enforcePickup&&rest?.position&&(!r.location||distance(r.location,rest.position)>pickupRadius)){
+      const curDist=r.location?Math.round(distance(r.location,rest.position)):null
+      sendJson(res,422,{error:`لازم تكون جوه نطاق المطعم (${pickupRadius} متر) علشان تسجل الاستلام${curDist!==null?` (المسافة الحالية: ${curDist} متر)`:''}`})
+      return true
+     }
      if(!order.arrivedRestaurantAt)order.arrivedRestaurantAt=now
+     if(r.location)order.pickupLocation={...r.location}
      advance(next,order,'pickup',now)
     }else if(action==='delivered'){
      if(order.status!=='picked_up'){
       sendJson(res,409,{error:'الحالة الحالية لا تسمح بهذه الخطوة'})
       return true
      }
-     if(opts.enforceGeofence){
-      let dest:Coordinate|undefined
+     let dest:Coordinate|undefined=order.details?.customerLocation
+     if(!dest){
       try{
        const c=deps.getDeliveryContact(order.restaurantId,order.receiptId,order.id)
        dest=c?.coordinates?parseCoordinatePair(c.coordinates):undefined
       }catch{dest=undefined}
-      if(dest){
-       const geoErr=checkNear(dest,400,'لازم تكون قريب من العميل علشان تسجل التسليم')
-       if(geoErr){sendJson(res,422,{error:geoErr});return true}
+     }
+     const deliveryRadius=next.opsSettings?.deliveryGeofenceMeters??250
+     const enforceDelivery=next.opsSettings?.enforceDeliveryGeofence??opts.enforceGeofence
+     if(enforceDelivery&&dest){
+      if(!r.location||distance(r.location,dest)>deliveryRadius){
+       const curDist=r.location?Math.round(distance(r.location,dest)):null
+       sendJson(res,422,{error:`لازم تكون قريب من العميل في نطاق ${deliveryRadius} متر علشان تسجل التسليم${curDist!==null?` (المسافة الحالية: ${curDist} متر)`:''}`})
+       return true
       }
      }
      if(!order.arrivedCustomerAt)order.arrivedCustomerAt=now
+     if(r.location)order.deliveryLocation={...r.location}
+     if(order.distanceKm===undefined&&rest?.position){
+      const targetPt=dest??r.location
+      if(targetPt){
+       // Road distance estimate (haversine * 1.25 road factor)
+       order.distanceKm=Number(((distance(rest.position,targetPt)*1.25)/1000).toFixed(2))
+      }
+     }
      if(order.finance&&order.finance.codMinor>0&&order.finance.collectedAt===undefined){
       collectCash(next,order,now)
      }

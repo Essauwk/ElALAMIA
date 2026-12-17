@@ -147,13 +147,13 @@ function demoOrigin(origin:string|undefined){
  return origin===undefined||origin==='http://127.0.0.1:5175'||origin==='http://localhost:5175'||origin===process.env.ALALAMIA_SIMULATOR_ORIGIN
 }
 function snapshot(){
- const {riders,restaurants,zones,shifts,entries,orders,trackingEvents,customers}=state
- return {riders,restaurants,zones,shifts,entries,orders,trackingEvents,customers:customers??[],finance:state.finance,notices:state.notices,noticeReadThrough:state.noticeReadThrough,simulator}
+ const {riders,restaurants,zones,shifts,entries,orders,trackingEvents,customers,opsSettings}=state
+ return {riders,restaurants,zones,shifts,entries,orders,trackingEvents,customers:customers??[],opsSettings:opsSettings??{deliveryGeofenceMeters:250,enforceDeliveryGeofence:process.env.NODE_ENV==='production',pickupGeofenceMeters:250,enforcePickupGeofence:process.env.NODE_ENV==='production'},finance:state.finance,notices:state.notices,noticeReadThrough:state.noticeReadThrough,simulator}
 }
 function limitedSnapshot(){
- const {riders,restaurants,zones,shifts,orders,trackingEvents,noticeReadThrough,customers}=state
+ const {riders,restaurants,zones,shifts,orders,trackingEvents,noticeReadThrough,customers,opsSettings}=state
  const debtLimitedRiders=riders.filter(rider=>walletDetails(state,rider.id).remainingMinor===0).map(rider=>rider.id)
- return {riders,restaurants,zones,shifts,entries:[],debtLimitedRiders,customers:customers??[],orders:orders.map(({finance,receiptFingerprint,...order})=>{
+ return {riders,restaurants,zones,shifts,entries:[],debtLimitedRiders,customers:customers??[],opsSettings:opsSettings??{deliveryGeofenceMeters:250,enforceDeliveryGeofence:process.env.NODE_ENV==='production',pickupGeofenceMeters:250,enforcePickupGeofence:process.env.NODE_ENV==='production'},orders:orders.map(({finance,receiptFingerprint,...order})=>{
   void finance;void receiptFingerprint
   return order
  }),trackingEvents,noticeReadThrough,simulator}
@@ -228,7 +228,8 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
    const username=rawUsername||undefined
    if(username&&s.riders.some(rider=>rider.id!==base.id&&(rider.username?.toLowerCase()===username||rider.id.toLowerCase()===username)))throw Error('Username is already in use by another rider')
    const phone=typeof d.phone==='string'?d.phone.trim()||undefined:previous?.phone
-   upsert(s.riders,{...previous,...base,username,phone,location:previous?.location??demoLocation(zone.polygon[0]),active,available:active&&available&&!s.orders.some(o=>o.riderId===id&&!finished(o)),debtLimit})
+   const visiblePassword=typeof d.password==='string'&&d.password.trim()?d.password.trim():previous?.visiblePassword
+   upsert(s.riders,{...previous,...base,username,phone,...(visiblePassword?{visiblePassword}:{}),location:previous?.location??demoLocation(zone.polygon[0]),active,available:active&&available&&!s.orders.some(o=>o.riderId===id&&!finished(o)),debtLimit})
    if(!active&&s.mobileAuth){
     s.mobileAuth.sessions=s.mobileAuth.sessions.filter(row=>row.riderId!==base.id)
     s.mobileAuth.devices=s.mobileAuth.devices.filter(row=>row.riderId!==base.id)
@@ -244,6 +245,20 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
    const rawUsername=typeof d.username==='string'?d.username.trim().toLowerCase():previous?.username
    const username=rawUsername||undefined
    if(username&&s.restaurants.some(shop=>shop.id!==base.id&&(shop.username?.toLowerCase()===username||shop.id.toLowerCase()===username)))throw Error('اسم المستخدم مستخدم لمطعم آخر بالفعل')
+   const visiblePassword=typeof d.password==='string'&&d.password.trim()?d.password.trim():previous?.visiblePassword
+   const parsePct=(v:unknown,fallback?:number)=>{
+    if(v===undefined||v===null||v==='')return fallback
+    const n=Number(v)
+    if(!Number.isFinite(n)||n<0||n>100)throw Error('النسبة المئوية يجب أن تكون بين 0 و 100')
+    return Math.round(n*100)/100
+   }
+   let companySharePercent=parsePct(d.companySharePercent,previous?.companySharePercent)
+   let riderSharePercent=parsePct(d.riderSharePercent,previous?.riderSharePercent)
+   if(companySharePercent!==undefined&&riderSharePercent===undefined)riderSharePercent=Math.round((100-companySharePercent)*100)/100
+   else if(riderSharePercent!==undefined&&companySharePercent===undefined)companySharePercent=Math.round((100-riderSharePercent)*100)/100
+   if(companySharePercent!==undefined&&riderSharePercent!==undefined&&companySharePercent+riderSharePercent>100.01){
+    throw Error('مجموع نسبة الشركة ونسبة المندوب لا يمكن أن يتعدى 100%')
+   }
    let logo=previous?.logo
    if(typeof d.logo==='string'){
     const trimmed=d.logo.trim()
@@ -251,7 +266,7 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
     else if(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)&&trimmed.length<=400_000)logo=trimmed
     else throw Error('Invalid restaurant logo image')
    }
-   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(username?{username}:{}),...(logo?{logo}:{})})
+   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(username?{username}:{}),...(visiblePassword?{visiblePassword}:{}),...(companySharePercent!==undefined?{companySharePercent}:{}),...(riderSharePercent!==undefined?{riderSharePercent}:{}),...(logo?{logo}:{})})
    s.codes[base.id]??=randomUUID()
   }
  }else if(r==='zones'){
@@ -383,7 +398,32 @@ async function resolveCustomerLocation(mapsLink?:string|null,coordinates?:string
  }
  return {location,mapsLink:cleanLink}
 }
-function saveCustomer(next:Store,restaurantId:string,info:{name?:string;phone?:string;address?:string;mapsLink?:string;location?:Coordinate},now:number){
+ async function estimateRoadTrip(from:Coordinate,to?:Coordinate):Promise<{distanceKm?:number;estimatedMinutes?:number}>{
+  if(!to)return {}
+  try{
+   const res=await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false`,{signal:AbortSignal.timeout(2500)})
+   const data=await res.json() as {routes?:{distance:number;duration:number}[]}
+   const first=data.routes?.[0]
+   if(first&&Number.isFinite(first.distance)&&Number.isFinite(first.duration)){
+    return {
+     distanceKm:Number((first.distance/1000).toFixed(2)),
+     estimatedMinutes:Math.max(3,Math.round(first.duration/60)+5)
+    }
+   }
+  }catch{/* fallback to road-adjusted straight line */}
+  const km=Number(((distance(from,to)*1.25)/1000).toFixed(2))
+  const mins=Math.max(5,Math.round((km/25)*60)+5)
+  return {distanceKm:km,estimatedMinutes:mins}
+ }
+ function calcRiderMinor(restaurant:{riderSharePercent?:number;companySharePercent?:number},feeMinor:number){
+  const pct=restaurant.riderSharePercent!==undefined
+   ?restaurant.riderSharePercent
+   :restaurant.companySharePercent!==undefined
+    ?Math.max(0,100-restaurant.companySharePercent)
+    :70
+  return Math.round(feeMinor*(pct/100))
+ }
+ function saveCustomer(next:Store,restaurantId:string,info:{name?:string;phone?:string;address?:string;mapsLink?:string;location?:Coordinate},now:number){
  const rawPhone=info.phone?.trim()
  if(!rawPhone)return
  const cleanPhone=rawPhone.replace(/[\s()-]+/g,'')
@@ -534,6 +574,188 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
      'Content-Disposition':`attachment; filename="alalamia-backup-${stamp}.json"`
     })
     return res.end(JSON.stringify(state,null,2))
+   }
+   if(method==='GET'&&resource==='full-data'){
+    return send(200,{
+     store:databaseUrl?'postgresql':'sqlite',
+     opsSettings:state.opsSettings??{deliveryGeofenceMeters:250,enforceDeliveryGeofence:process.env.NODE_ENV==='production',pickupGeofenceMeters:250,enforcePickupGeofence:process.env.NODE_ENV==='production'},
+     staffAccounts:(state.staffAccounts??[]).map(a=>({
+      id:a.id,
+      role:a.role,
+      hasPassword:Boolean(state.staffAuth?.credentials.some(c=>c.riderId===a.id&&c.password)),
+      activeSessions:(state.staffAuth?.sessions??[]).filter(s=>s.riderId===a.id&&s.refreshExpiresAt>Date.now()).length
+     })),
+     riders:state.riders.map(r=>{
+      const wd=walletDetails(state,r.id)
+      const totalKm=Number(state.orders.filter(o=>o.riderId===r.id&&o.status==='delivered').reduce((sum,o)=>sum+(o.distanceKm??0),0).toFixed(2))
+      return {...r,earnings:wd.earningsMinor/100,cashDue:wd.cashMinor/100,totalKm}
+     }),
+     restaurants:state.restaurants.map(r=>({...r,accessCode:state.codes[r.id]??''})),
+     zones:state.zones,
+     orders:state.orders.slice(-200).reverse(),
+     customers:(state.customers??[]).slice(-200).reverse(),
+     stats:{
+      orders:state.orders.length,
+      activeOrders:state.orders.filter(o=>!finished(o)).length,
+      riders:state.riders.length,
+      restaurants:state.restaurants.length,
+      zones:state.zones.length,
+      customers:(state.customers??[]).length,
+      shifts:state.shifts.length,
+      journal:(state.finance?.journal??[]).length
+     }
+    })
+   }
+   if(method==='POST'&&resource==='ops-settings'){
+    const data=await parse(req)
+    const next=structuredClone(state)
+    const cur=next.opsSettings??{}
+    if(data.deliveryGeofenceMeters!==undefined){
+     const m=Number(data.deliveryGeofenceMeters)
+     if(!Number.isFinite(m)||m<20||m>5000)throw Error('مسافة التسليم يجب أن تكون بين 20 و 5000 متر')
+     cur.deliveryGeofenceMeters=Math.round(m)
+    }
+    if(typeof data.enforceDeliveryGeofence==='boolean')cur.enforceDeliveryGeofence=data.enforceDeliveryGeofence
+    if(data.pickupGeofenceMeters!==undefined){
+     const m=Number(data.pickupGeofenceMeters)
+     if(!Number.isFinite(m)||m<20||m>5000)throw Error('مسافة الاستلام يجب أن تكون بين 20 و 5000 متر')
+     cur.pickupGeofenceMeters=Math.round(m)
+    }
+    if(typeof data.enforcePickupGeofence==='boolean')cur.enforcePickupGeofence=data.enforcePickupGeofence
+    next.opsSettings=cur
+    auditChange(next,actor,'dev-ops-settings',JSON.stringify(cur))
+    await save(next);publish()
+    return send(200,{ok:true,opsSettings:cur})
+   }
+   if(method==='POST'&&resource==='restore'){
+    const data=await parse(req)
+    const payload=(data.backup&&typeof data.backup==='object'&&!Array.isArray(data.backup)?data.backup:data) as Partial<Store>
+    if(!Array.isArray(payload.riders)||!Array.isArray(payload.restaurants)||!Array.isArray(payload.zones)||!Array.isArray(payload.orders)){
+     throw Error('ملف النسخة الاحتياطية غير صالح — تأكد إنه ملف JSON تم تنزيله من النظام')
+    }
+    const next=structuredClone(payload) as Store
+    next.codes=next.codes??{}
+    next.shifts=Array.isArray(next.shifts)?next.shifts:[]
+    next.entries=Array.isArray(next.entries)?next.entries:[]
+    next.customers=Array.isArray(next.customers)?next.customers:[]
+    next.staffAccounts=Array.isArray(next.staffAccounts)&&next.staffAccounts.length?next.staffAccounts:(state.staffAccounts??[])
+    next.staffAuth=next.staffAuth?.credentials?.length?next.staffAuth:state.staffAuth
+    auditChange(next,actor,'dev-db-restore','full')
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='riders'&&id&&method==='PUT'){
+    const data=await parse(req)
+    const next=structuredClone(state)
+    const rider=next.riders.find(r=>r.id===id)
+    if(!rider)throw new HttpError(404,'المندوب غير موجود')
+    if(typeof data.name==='string'&&data.name.trim())rider.name=data.name.trim()
+    if(typeof data.phone==='string')rider.phone=data.phone.trim()||undefined
+    if(typeof data.username==='string')rider.username=data.username.trim().toLowerCase()||undefined
+    if(typeof data.zone==='string'&&next.zones.some(z=>z.id===data.zone))rider.zone=data.zone
+    if(data.debtLimit!==undefined&&Number.isFinite(Number(data.debtLimit))&&Number(data.debtLimit)>0)rider.debtLimit=Number(data.debtLimit)
+    if(typeof data.active==='boolean')rider.active=data.active
+    if(typeof data.available==='boolean')rider.available=data.available
+    if(typeof data.password==='string'&&data.password.trim()){
+     const pw=data.password.trim()
+     rider.visiblePassword=pw
+     const hashed=await hashPassword(pw,4)
+     const auth=next.mobileAuth??=emptyMobileAuth()
+     auth.credentials=auth.credentials.filter(c=>c.riderId!==id)
+     auth.credentials.push({riderId:id,password:hashed})
+    }
+    auditChange(next,actor,'dev-rider-edit',id)
+    await save(next);publish()
+    return send(200,{ok:true,rider})
+   }
+   if(resource==='riders'&&id&&method==='DELETE'){
+    const next=structuredClone(state)
+    next.riders=next.riders.filter(r=>r.id!==id)
+    if(next.mobileAuth){
+     next.mobileAuth.credentials=next.mobileAuth.credentials.filter(c=>c.riderId!==id)
+     next.mobileAuth.sessions=next.mobileAuth.sessions.filter(s=>s.riderId!==id)
+     next.mobileAuth.devices=next.mobileAuth.devices.filter(d=>d.riderId!==id)
+    }
+    auditChange(next,actor,'dev-rider-force-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='restaurants'&&id&&method==='PUT'){
+    const data=await parse(req)
+    const next=structuredClone(state)
+    const rest=next.restaurants.find(r=>r.id===id)
+    if(!rest)throw new HttpError(404,'المطعم غير موجود')
+    if(typeof data.name==='string'&&data.name.trim())rest.name=data.name.trim()
+    if(typeof data.phone==='string')rest.phone=data.phone.trim()||undefined
+    if(typeof data.username==='string')rest.username=data.username.trim().toLowerCase()||undefined
+    if(typeof data.formattedAddress==='string'&&data.formattedAddress.trim())rest.formattedAddress=data.formattedAddress.trim().slice(0,300)
+    if(data.companySharePercent!==undefined&&data.companySharePercent!==''){
+     const c=Number(data.companySharePercent)
+     if(Number.isFinite(c)&&c>=0&&c<=100){rest.companySharePercent=c;rest.riderSharePercent=Math.round((100-c)*100)/100}
+    }
+    if(data.riderSharePercent!==undefined&&data.riderSharePercent!==''){
+     const r=Number(data.riderSharePercent)
+     if(Number.isFinite(r)&&r>=0&&r<=100){rest.riderSharePercent=r;if(data.companySharePercent===undefined||data.companySharePercent==='')rest.companySharePercent=Math.round((100-r)*100)/100}
+    }
+    if(typeof data.password==='string'&&data.password.trim()){
+     const pw=data.password.trim()
+     rest.visiblePassword=pw
+     const hashed=await hashPassword(pw,4)
+     const auth=next.restaurantAuth??=emptyMobileAuth()
+     auth.credentials=auth.credentials.filter(c=>c.riderId!==id)
+     auth.credentials.push({riderId:id,password:hashed})
+    }
+    auditChange(next,actor,'dev-restaurant-edit',id)
+    await save(next);publish()
+    return send(200,{ok:true,restaurant:rest})
+   }
+   if(resource==='restaurants'&&id&&method==='DELETE'){
+    const next=structuredClone(state)
+    next.restaurants=next.restaurants.filter(r=>r.id!==id)
+    delete next.codes[id]
+    if(next.restaurantAuth){
+     next.restaurantAuth.credentials=next.restaurantAuth.credentials.filter(c=>c.riderId!==id)
+    }
+    auditChange(next,actor,'dev-restaurant-force-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='zones'&&id&&method==='DELETE'){
+    const next=structuredClone(state)
+    next.zones=next.zones.filter(z=>z.id!==id)
+    auditChange(next,actor,'dev-zone-force-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='customers'&&id&&method==='DELETE'){
+    const next=structuredClone(state)
+    next.customers=(next.customers??[]).filter(c=>c.id!==id)
+    auditChange(next,actor,'dev-customer-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='orders'&&id&&method==='PUT'){
+    const data=await parse(req)
+    const next=structuredClone(state)
+    const ord=next.orders.find(o=>o.id===id)
+    if(!ord)throw new HttpError(404,'الطلب غير موجود')
+    const allowedStatuses=['queued','assigned','picked_up','delivered','cancelled','failed'] as const
+    if(typeof data.status==='string'&&(allowedStatuses as readonly string[]).includes(data.status)){
+     ord.status=data.status as Order['status']
+     if(data.status==='queued'){delete ord.riderId;delete ord.offer}
+     if(data.status==='cancelled'||data.status==='failed'){ord.endedAt=Date.now();ord.endReason=String(data.reason||'تعديل من لوحة المطور')}
+     if(data.status==='delivered'&&!ord.delivered)ord.delivered=Date.now()
+    }
+    auditChange(next,actor,'dev-order-edit',id+':'+ord.status)
+    await save(next);publish()
+    return send(200,{ok:true,order:ord})
+   }
+   if(resource==='orders'&&id&&method==='DELETE'){
+    const next=structuredClone(state)
+    next.orders=next.orders.filter(o=>o.id!==id)
+    auditChange(next,actor,'dev-order-force-delete',id)
+    await save(next);publish()
+    return send(200,{ok:true})
    }
    throw new HttpError(404,'Unknown dev-console endpoint')
   }
@@ -808,6 +1030,27 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     refreshTracking(next,now);tick(next,now);await save(next);publish()
     return send(200,{ok:true,request})
    }
+   if(resource==='ops-settings'&&method==='PUT'){
+    if(role&&!permits(role,'operations'))throw new HttpError(403,'Operations authorization required')
+    const data=await parse(req),next=structuredClone(state)
+    const cur=next.opsSettings??{}
+    if(data.deliveryGeofenceMeters!==undefined){
+     const m=Number(data.deliveryGeofenceMeters)
+     if(!Number.isFinite(m)||m<20||m>5000)throw Error('مسافة التسليم يجب أن تكون بين 20 و 5000 متر')
+     cur.deliveryGeofenceMeters=Math.round(m)
+    }
+    if(typeof data.enforceDeliveryGeofence==='boolean')cur.enforceDeliveryGeofence=data.enforceDeliveryGeofence
+    if(data.pickupGeofenceMeters!==undefined){
+     const m=Number(data.pickupGeofenceMeters)
+     if(!Number.isFinite(m)||m<20||m>5000)throw Error('مسافة الاستلام يجب أن تكون بين 20 و 5000 متر')
+     cur.pickupGeofenceMeters=Math.round(m)
+    }
+    if(typeof data.enforcePickupGeofence==='boolean')cur.enforcePickupGeofence=data.enforcePickupGeofence
+    next.opsSettings=cur
+    auditChange(next,actor,'ops-settings',JSON.stringify(cur))
+    await save(next);publish()
+    return send(200,{ok:true,opsSettings:cur})
+   }
    const area=resource==='restaurants'?'accounts':['cancel-order','shifts','notices'].includes(resource)?'dispatch':'operations'
    if(role&&!permits(role,area))throw new HttpError(403,'Staff role cannot perform this action')
    const data=await parse(req),next=structuredClone(state),now=Date.now()
@@ -1001,9 +1244,10 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    const orderTotalNum=orderNoteTotal?Number(orderNoteTotal):undefined
    const validOrderTotal=orderTotalNum!==undefined&&Number.isFinite(orderTotalNum)&&orderTotalNum>0?orderTotalNum:undefined
    const resolved=await resolveCustomerLocation(clean('mapsLink'),clean('coordinates'),address)
+   const trip=await estimateRoadTrip(restaurant.position,resolved.location)
    const now=Date.now()
    const baseRule=pickRule(state,restaurant.id,now,true)!
-   const customRule={...baseRule,feeMinor,synthetic:false}
+   const customRule={...baseRule,feeMinor,riderMinor:calcRiderMinor(restaurant,feeMinor),synthetic:false}
    const next=structuredClone(state)
    saveCustomer(next,restaurant.id,{name,phone,address,mapsLink:resolved.mapsLink,location:resolved.location},now)
    const order:Order={
@@ -1011,6 +1255,9 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     restaurantId:restaurant.id,
     receiptId:'MANUAL-'+randomUUID(),
     pickupCode:newPickupCode(),
+    distanceKm:trip.distanceKm,
+    estimatedMinutes:trip.estimatedMinutes,
+    estimate:trip.estimatedMinutes?trip.estimatedMinutes*60000:undefined,
     created:now,
     status:'queued',
     events:[],
@@ -1084,6 +1331,7 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     }
     if(!fields.phone||!fields.address)throw Error('يرجى إدخال رقم هاتف العميل وعنوان التوصيل')
     const resolved=await resolveCustomerLocation(clean('mapsLink'),fields.coordinates,fields.address)
+    const trip=await estimateRoadTrip(restaurant.position,resolved.location)
     if(!fields.coordinates&&resolved.location){
      fields.coordinates=`${resolved.location.lat.toFixed(6)}, ${resolved.location.lng.toFixed(6)}`
     }
@@ -1094,7 +1342,9 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     if(created){
      const baseRule=created.finance?.rule??pickRule(next,restaurant.id,Date.now(),true)!
      // Alalamia Express tracks ONLY the delivery fee in courier wallet & company accounting
-     created.finance={rule:{...baseRule,feeMinor,synthetic:false},codMinor:feeMinor}
+     created.finance={rule:{...baseRule,feeMinor,riderMinor:calcRiderMinor(restaurant,feeMinor),synthetic:false},codMinor:feeMinor}
+     if(trip.distanceKm!==undefined)created.distanceKm=trip.distanceKm
+     if(trip.estimatedMinutes!==undefined){created.estimatedMinutes=trip.estimatedMinutes;created.estimate=trip.estimatedMinutes*60000}
      const rawTotalNum=clean('total')?Number(clean('total')):undefined
      const validOrderTotal=rawTotalNum!==undefined&&Number.isFinite(rawTotalNum)&&rawTotalNum>0?rawTotalNum:undefined
      created.details={
