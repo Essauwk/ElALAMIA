@@ -248,12 +248,14 @@ class _IdleHomeView extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          // Clean 3-Card Metric Row
+          // Clean 4-Card Metric Row (includes live KM driven today!)
           Row(children: [
             _miniKpi('طلبات اليوم', '${st['delivered_today'] ?? 0}', Icons.assignment_turned_in_rounded, Brand.navy, null),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
+            _miniKpi('كم اليوم', '${st['km_today'] ?? 0}', Icons.route_rounded, Brand.blue, null),
+            const SizedBox(width: 6),
             _miniKpi('الحالة', accountLabel, Icons.verified_user_rounded, accountColor, null),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _miniKpi('العهدة', '${money(w['due'])} ج', Icons.account_balance_wallet_rounded, Brand.amber, goWallet),
           ]),
         ]),
@@ -550,8 +552,10 @@ class _ActiveOrderView extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  st == 'picked_up' ? 'وقت التسليم يُسجل تلقائياً' : 'وقت الاستلام يُسجل تلقائياً',
-                  style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700, fontSize: 13),
+                  st == 'picked_up'
+                      ? 'مشيت ${order['actual_km'] ?? 0} كم${order['planned_km'] != null ? ' / المخطط ${order['planned_km']} كم' : ''}'
+                      : 'مشيت ${order['actual_km'] ?? 0} كم · وقت الاستلام تلقائي',
+                  style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700, fontSize: 12.5),
                 ),
               ),
               Container(

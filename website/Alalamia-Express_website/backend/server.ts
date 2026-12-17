@@ -5,14 +5,14 @@ import {randomUUID,timingSafeEqual} from 'node:crypto'
 import {mkdirSync,readFileSync} from 'node:fs'
 import {openOperations} from './operations-store.ts'
 import {openPostgresOperations} from './postgres-operations.ts'
-import {pickRule,positiveMinor,priceReceipt,retryPendingDeliveries,updateFinancialRequest} from './finance.ts'
+import {collectCash,pickRule,positiveMinor,priceReceipt,retryPendingDeliveries,updateFinancialRequest} from './finance.ts'
 import {accountBalance,emptyFinance,financialReport,type FinancialRequest} from '../shared/finance.ts'
 import {receiptService,ReceiptRateLimit,type ReceiptAnalytics} from '../receipt-service/service.ts'
 import {extractSmartDraft,normalizePhone} from '../receipt-service/parser.ts'
 import {riderDeliveryAction,riderSnapshot} from './rider.ts'
 import {advance,endOrder,evaluateDispatch,respond,seed,tick} from './dispatch.ts'
 import {finished,walletDetails,type Coordinate,type State,type Order} from '../shared/model.ts'
-import {distance,isCoordinate,online,validPolygon} from '../shared/geo.ts'
+import {distance,inPolygon,isCoordinate,online,validPolygon} from '../shared/geo.ts'
 import {parseCoordinatePair} from '../shared/coordinate-paste.ts'
 import {refreshTracking,trackingView,updateLocation} from './tracking.ts'
 import {migrateGeography,demoLocation} from './geography.ts'
@@ -259,6 +259,15 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
    if(companySharePercent!==undefined&&riderSharePercent!==undefined&&companySharePercent+riderSharePercent>100.01){
     throw Error('مجموع نسبة الشركة ونسبة المندوب لا يمكن أن يتعدى 100%')
    }
+   const parseNonNeg=(v:unknown,fallback?:number)=>{
+    if(v===undefined||v===null||v==='')return fallback
+    const n=Number(v)
+    if(!Number.isFinite(n)||n<0||n>10000)throw Error('قيمة غير صالحة')
+    return Math.round(n*100)/100
+   }
+   const baseIncludedKm=parseNonNeg(d.baseIncludedKm,previous?.baseIncludedKm)
+   const extraKmFee=parseNonNeg(d.extraKmFee,previous?.extraKmFee)
+   const outOfZoneKmFee=parseNonNeg(d.outOfZoneKmFee,previous?.outOfZoneKmFee)
    let logo=previous?.logo
    if(typeof d.logo==='string'){
     const trimmed=d.logo.trim()
@@ -266,7 +275,7 @@ function change(s:Store,r:string,id:string|undefined,method:string,d:Data,now:nu
     else if(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)&&trimmed.length<=400_000)logo=trimmed
     else throw Error('Invalid restaurant logo image')
    }
-   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(username?{username}:{}),...(visiblePassword?{visiblePassword}:{}),...(companySharePercent!==undefined?{companySharePercent}:{}),...(riderSharePercent!==undefined?{riderSharePercent}:{}),...(logo?{logo}:{})})
+   upsert(s.restaurants,{...base,position:{lat:position.lat,lng:position.lng},formattedAddress,positionSource,...(phone?{phone}:{}),...(username?{username}:{}),...(visiblePassword?{visiblePassword}:{}),...(companySharePercent!==undefined?{companySharePercent}:{}),...(riderSharePercent!==undefined?{riderSharePercent}:{}),...(baseIncludedKm!==undefined?{baseIncludedKm}:{}),...(extraKmFee!==undefined?{extraKmFee}:{}),...(outOfZoneKmFee!==undefined?{outOfZoneKmFee}:{}),...(logo?{logo}:{})})
    s.codes[base.id]??=randomUUID()
   }
  }else if(r==='zones'){
@@ -422,6 +431,19 @@ async function resolveCustomerLocation(mapsLink?:string|null,coordinates?:string
     ?Math.max(0,100-restaurant.companySharePercent)
     :70
   return Math.round(feeMinor*(pct/100))
+ }
+ function calcOrderDistancePricing(s:Store,restaurant:{zone:string;baseIncludedKm?:number;extraKmFee?:number;outOfZoneKmFee?:number},baseFeeMinor:number,customerLocation?:Coordinate,distanceKm?:number){
+  const zone=s.zones.find(z=>z.id===restaurant.zone)
+  const outOfZoneDelivery=Boolean(customerLocation&&zone&&zone.polygon.length>=3&&!inPolygon(customerLocation,zone.polygon))
+  const km=distanceKm??0
+  const included=restaurant.baseIncludedKm??0
+  const extraKm=Math.max(0,km-included)
+  const rate=outOfZoneDelivery&&(restaurant.outOfZoneKmFee??0)>0
+   ?(restaurant.outOfZoneKmFee??0)
+   :(restaurant.extraKmFee??0)
+  const extraKmChargeEgp=extraKm>0&&rate>0?Number((extraKm*rate).toFixed(2)):0
+  const finalFeeMinor=baseFeeMinor+Math.round(extraKmChargeEgp*100)
+  return {finalFeeMinor,extraKmChargeEgp,outOfZoneDelivery}
  }
  function saveCustomer(next:Store,restaurantId:string,info:{name?:string;phone?:string;address?:string;mapsLink?:string;location?:Coordinate},now:number){
  const rawPhone=info.phone?.trim()
@@ -587,13 +609,15 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
      })),
      riders:state.riders.map(r=>{
       const wd=walletDetails(state,r.id)
-      const totalKm=Number(state.orders.filter(o=>o.riderId===r.id&&o.status==='delivered').reduce((sum,o)=>sum+(o.distanceKm??0),0).toFixed(2))
-      return {...r,earnings:wd.earningsMinor/100,cashDue:wd.cashMinor/100,totalKm}
+      const totalKm=Number(state.orders.filter(o=>o.riderId===r.id&&o.status==='delivered').reduce((sum,o)=>sum+(o.actualDistanceKm||o.distanceKm||0),0).toFixed(2))
+      const isOnline=state.shifts.some(s=>s.riderId===r.id&&s.end===undefined)
+      return {...r,earnings:wd.earningsMinor/100,cashDue:wd.cashMinor/100,totalKm,onShift:isOnline}
      }),
      restaurants:state.restaurants.map(r=>({...r,accessCode:state.codes[r.id]??''})),
      zones:state.zones,
      orders:state.orders.slice(-200).reverse(),
      customers:(state.customers??[]).slice(-200).reverse(),
+     journal:(state.finance?.journal??[]).slice(-80).reverse(),
      stats:{
       orders:state.orders.length,
       activeOrders:state.orders.filter(o=>!finished(o)).length,
@@ -680,6 +704,59 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     await save(next);publish()
     return send(200,{ok:true})
    }
+   if(resource==='riders'&&id&&operation==='settle'&&method==='POST'){
+    const next=structuredClone(state),now=Date.now()
+    const rider=next.riders.find(r=>r.id===id)
+    if(!rider)throw new HttpError(404,'المندوب غير موجود')
+    const finance=next.finance??=emptyFinance()
+    const details=walletDetails(next,id)
+    if(details.cashMinor<=0)throw Error('لا توجد عهدة على المندوب للتصفير')
+    const reqObj:FinancialRequest={id:'REM-'+randomUUID().slice(0,8).toUpperCase(),kind:'remittance',minor:details.cashMinor,reference:'DEV-'+id,reason:'تسوية عهدة مباشرة من لوحة المطور',partyId:id,created:now,updated:now,status:'pending'}
+    finance.requests.push(reqObj)
+    updateFinancialRequest(next,reqObj,'approve',now)
+    updateFinancialRequest(next,reqObj,'post',now)
+    auditChange(next,actor,'dev-rider-settle',id+':'+details.cashMinor)
+    refreshTracking(next,now);tick(next,now);await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='riders'&&id&&operation==='adjust'&&method==='POST'){
+    const data=await parse(req),next=structuredClone(state),now=Date.now()
+    const rider=next.riders.find(r=>r.id===id)
+    if(!rider)throw new HttpError(404,'المندوب غير موجود')
+    const kind=data.kind==='rider-deduction'?'rider-deduction':'rider-bonus'
+    const amount=Number(data.amount)
+    if(!Number.isFinite(amount)||amount<=0)throw Error('أدخل مبلغ صحيح أكبر من 0')
+    const minor=Math.round(amount*100)
+    const reason=typeof data.reason==='string'&&data.reason.trim()?data.reason.trim():(kind==='rider-bonus'?'مكافأة من لوحة المطور':'خصم من لوحة المطور')
+    const finance=next.finance??=emptyFinance()
+    const reqObj:FinancialRequest={id:'ADJ-'+randomUUID().slice(0,8).toUpperCase(),kind,minor,reference:'DEV-'+id,reason,partyId:id,created:now,updated:now,status:'pending'}
+    finance.requests.push(reqObj)
+    updateFinancialRequest(next,reqObj,'approve',now)
+    updateFinancialRequest(next,reqObj,'post',now)
+    auditChange(next,actor,'dev-rider-'+kind,id+':'+minor)
+    await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='riders'&&id&&operation==='shift'&&method==='POST'){
+    const data=await parse(req),next=structuredClone(state),now=Date.now()
+    const rider=next.riders.find(r=>r.id===id)
+    if(!rider)throw new HttpError(404,'المندوب غير موجود')
+    const action=data.action==='end'?'end':'start'
+    change(next,'shifts',undefined,'POST',{riderId:id,action},now)
+    rider.connected=action==='start'
+    if(action==='start'){rider.heartbeat=now;rider.gpsEnabled=true;rider.available=true}
+    auditChange(next,actor,'dev-rider-shift-'+action,id)
+    refreshTracking(next,now);tick(next,now);await save(next);publish()
+    return send(200,{ok:true})
+   }
+   if(resource==='restaurants'&&id&&operation==='rotate-code'&&method==='POST'){
+    const next=structuredClone(state)
+    if(!next.restaurants.some(r=>r.id===id))throw new HttpError(404,'المطعم غير موجود')
+    next.codes[id]=randomUUID()
+    auditChange(next,actor,'dev-rest-rotate-code',id)
+    await save(next);publish()
+    return send(200,{ok:true,code:next.codes[id]})
+   }
    if(resource==='restaurants'&&id&&method==='PUT'){
     const data=await parse(req)
     const next=structuredClone(state)
@@ -697,6 +774,9 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
      const r=Number(data.riderSharePercent)
      if(Number.isFinite(r)&&r>=0&&r<=100){rest.riderSharePercent=r;if(data.companySharePercent===undefined||data.companySharePercent==='')rest.companySharePercent=Math.round((100-r)*100)/100}
     }
+    if(data.baseIncludedKm!==undefined&&data.baseIncludedKm!==''&&Number.isFinite(Number(data.baseIncludedKm)))rest.baseIncludedKm=Math.max(0,Number(data.baseIncludedKm))
+    if(data.extraKmFee!==undefined&&data.extraKmFee!==''&&Number.isFinite(Number(data.extraKmFee)))rest.extraKmFee=Math.max(0,Number(data.extraKmFee))
+    if(data.outOfZoneKmFee!==undefined&&data.outOfZoneKmFee!==''&&Number.isFinite(Number(data.outOfZoneKmFee)))rest.outOfZoneKmFee=Math.max(0,Number(data.outOfZoneKmFee))
     if(typeof data.password==='string'&&data.password.trim()){
      const pw=data.password.trim()
      rest.visiblePassword=pw
@@ -736,18 +816,63 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    }
    if(resource==='orders'&&id&&method==='PUT'){
     const data=await parse(req)
-    const next=structuredClone(state)
+    const next=structuredClone(state),now=Date.now()
     const ord=next.orders.find(o=>o.id===id)
     if(!ord)throw new HttpError(404,'الطلب غير موجود')
+    if(typeof data.riderId==='string'&&data.riderId.trim()){
+     const rid=data.riderId.trim()
+     const targetRider=next.riders.find(r=>r.id===rid)
+     if(!targetRider)throw Error('المندوب غير موجود')
+     if(ord.riderId&&ord.riderId!==targetRider.id){
+      const oldRider=next.riders.find(r=>r.id===ord.riderId)
+      if(oldRider)oldRider.available=true
+     }
+     ord.riderId=targetRider.id
+     delete ord.offer
+     if(ord.status==='queued'||ord.status==='offered'){
+      ord.status='assigned'
+      ord.acceptedAt??=now
+     }
+     if(!finished(ord))targetRider.available=false
+    }
+    if(data.pickupVerified===true&&!ord.pickupVerifiedAt)ord.pickupVerifiedAt=now
+    if(data.distanceKm!==undefined&&Number.isFinite(Number(data.distanceKm)))ord.distanceKm=Number(data.distanceKm)
+    if(data.actualDistanceKm!==undefined&&Number.isFinite(Number(data.actualDistanceKm)))ord.actualDistanceKm=Number(data.actualDistanceKm)
+    if(data.deliveryFeeEgp!==undefined&&Number.isFinite(Number(data.deliveryFeeEgp))&&Number(data.deliveryFeeEgp)>0&&ord.financialStatus!=='posted'){
+     const feeMinor=Math.round(Number(data.deliveryFeeEgp)*100)
+     const rest=next.restaurants.find(r=>r.id===ord.restaurantId)
+     const baseRule=ord.finance?.rule??pickRule(next,ord.restaurantId,now,true)!
+     ord.finance={rule:{...baseRule,feeMinor,riderMinor:rest?calcRiderMinor(rest,feeMinor):Math.round(feeMinor*0.7),synthetic:false},codMinor:feeMinor}
+    }
     const allowedStatuses=['queued','assigned','picked_up','delivered','cancelled','failed'] as const
-    if(typeof data.status==='string'&&(allowedStatuses as readonly string[]).includes(data.status)){
-     ord.status=data.status as Order['status']
-     if(data.status==='queued'){delete ord.riderId;delete ord.offer}
-     if(data.status==='cancelled'||data.status==='failed'){ord.endedAt=Date.now();ord.endReason=String(data.reason||'تعديل من لوحة المطور')}
-     if(data.status==='delivered'&&!ord.delivered)ord.delivered=Date.now()
+    if(typeof data.status==='string'&&(allowedStatuses as readonly string[]).includes(data.status)&&data.status!==ord.status){
+     const target=data.status as Order['status']
+     if(target==='queued'){
+      if(ord.riderId){const r=next.riders.find(x=>x.id===ord.riderId);if(r)r.available=true}
+      delete ord.riderId;delete ord.offer;ord.status='queued'
+     }else if(target==='assigned'){
+      if(!ord.riderId)throw Error('اختر مندوب للطلب أولاً قبل تحويله إلى assigned')
+      ord.status='assigned';ord.acceptedAt??=now
+      const r=next.riders.find(x=>x.id===ord.riderId);if(r)r.available=false
+     }else if(target==='picked_up'){
+      if(!ord.riderId)throw Error('اختر مندوب للطلب أولاً')
+      ord.pickupVerifiedAt??=now;ord.arrivedRestaurantAt??=now
+      ord.status='assigned'
+      advance(next,ord,'pickup',now)
+     }else if(target==='delivered'){
+      if(!ord.riderId)throw Error('اختر مندوب للطلب أولاً علشان أرباحه وعهدته تسمع عنده')
+      ord.pickupVerifiedAt??=now;ord.arrivedRestaurantAt??=now;ord.pickedUp??=now;ord.arrivedCustomerAt??=now
+      if(ord.status!=='picked_up')ord.status='picked_up'
+      if(ord.finance&&ord.finance.codMinor>0&&ord.finance.collectedAt===undefined){
+       collectCash(next,ord,now)
+      }
+      advance(next,ord,'deliver',now)
+     }else if(target==='cancelled'||target==='failed'){
+      endOrder(next,ord,target,String(data.reason||'إلغاء من لوحة المطور'),now)
+     }
     }
     auditChange(next,actor,'dev-order-edit',id+':'+ord.status)
-    await save(next);publish()
+    refreshTracking(next,now);tick(next,now);await save(next);publish()
     return send(200,{ok:true,order:ord})
    }
    if(resource==='orders'&&id&&method==='DELETE'){
@@ -1246,8 +1371,9 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
    const resolved=await resolveCustomerLocation(clean('mapsLink'),clean('coordinates'),address)
    const trip=await estimateRoadTrip(restaurant.position,resolved.location)
    const now=Date.now()
+   const distPrice=calcOrderDistancePricing(state,restaurant,feeMinor,resolved.location,trip.distanceKm)
    const baseRule=pickRule(state,restaurant.id,now,true)!
-   const customRule={...baseRule,feeMinor,riderMinor:calcRiderMinor(restaurant,feeMinor),synthetic:false}
+   const customRule={...baseRule,feeMinor:distPrice.finalFeeMinor,riderMinor:calcRiderMinor(restaurant,distPrice.finalFeeMinor),synthetic:false}
    const next=structuredClone(state)
    saveCustomer(next,restaurant.id,{name,phone,address,mapsLink:resolved.mapsLink,location:resolved.location},now)
    const order:Order={
@@ -1256,6 +1382,9 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     receiptId:'MANUAL-'+randomUUID(),
     pickupCode:newPickupCode(),
     distanceKm:trip.distanceKm,
+    actualDistanceKm:0,
+    outOfZoneDelivery:distPrice.outOfZoneDelivery,
+    extraKmChargeEgp:distPrice.extraKmChargeEgp,
     estimatedMinutes:trip.estimatedMinutes,
     estimate:trip.estimatedMinutes?trip.estimatedMinutes*60000:undefined,
     created:now,
@@ -1271,7 +1400,7 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
      orderTotal:validOrderTotal
     },
     // Alalamia Express tracks ONLY the delivery fee in courier wallet & company accounting
-    finance:{rule:customRule,codMinor:feeMinor}
+    finance:{rule:customRule,codMinor:distPrice.finalFeeMinor}
    }
    next.orders.push(order)
    tick(next,now)
@@ -1341,9 +1470,13 @@ async function handleRequest(req:IncomingMessage,res:ServerResponse){
     const created=next.orders.find(item=>item.id===order.id)
     if(created){
      const baseRule=created.finance?.rule??pickRule(next,restaurant.id,Date.now(),true)!
+     const distPrice=calcOrderDistancePricing(next,restaurant,feeMinor,resolved.location,trip.distanceKm)
      // Alalamia Express tracks ONLY the delivery fee in courier wallet & company accounting
-     created.finance={rule:{...baseRule,feeMinor,riderMinor:calcRiderMinor(restaurant,feeMinor),synthetic:false},codMinor:feeMinor}
+     created.finance={rule:{...baseRule,feeMinor:distPrice.finalFeeMinor,riderMinor:calcRiderMinor(restaurant,distPrice.finalFeeMinor),synthetic:false},codMinor:distPrice.finalFeeMinor}
      if(trip.distanceKm!==undefined)created.distanceKm=trip.distanceKm
+     created.actualDistanceKm=0
+     created.outOfZoneDelivery=distPrice.outOfZoneDelivery
+     created.extraKmChargeEgp=distPrice.extraKmChargeEgp
      if(trip.estimatedMinutes!==undefined){created.estimatedMinutes=trip.estimatedMinutes;created.estimate=trip.estimatedMinutes*60000}
      const rawTotalNum=clean('total')?Number(clean('total')):undefined
      const validOrderTotal=rawTotalNum!==undefined&&Number.isFinite(rawTotalNum)&&rawTotalNum>0?rawTotalNum:undefined

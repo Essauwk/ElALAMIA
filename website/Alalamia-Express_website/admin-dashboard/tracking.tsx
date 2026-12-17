@@ -90,9 +90,9 @@ export function LiveTracking({state,t,locale,act,connected,canSimulate,financeVi
  })}</div>
  {inspected&&<article className="tracking-detail stack" aria-live="polite"><strong>{inspected.r.name}</strong><dl>
  <dt>{t('Rider ID','رقم المندوب')}</dt><dd>{inspected.r.id}</dd><dt>{t('Status','الحالة')}</dt><dd>{t(statusText[inspected.status][0],statusText[inspected.status][1])}</dd>
- <dt>{t('Assigned zone','المنطقة المخصصة')}</dt><dd>{state.zones.find(z=>z.id===inspected.r.zone)?.name??inspected.r.zone}</dd><dt>{t('Current order','الطلب الحالي')}</dt><dd>{inspected.order?.id??'—'}</dd>
+ <dt>{t('Assigned zone','المنطقة المخصصة')}</dt><dd>{state.zones.find(z=>z.id===inspected.r.zone)?.name??inspected.r.zone}</dd><dt>{t('Current order','الطلب الحالي')}</dt><dd>{inspected.order?`${inspected.order.id.slice(0,15)} (${inspected.order.actualDistanceKm??0} / ${inspected.order.distanceKm??'—'} km)`:'—'}</dd>
  <dt>{t('Last update','آخر تحديث')}</dt><dd>{inspected.r.location?.timestamp?format(inspected.r.location.timestamp,locale):'—'} · {inspected.r.location?.source==='gps'?'GPS':t('Simulated','محاكاة')}</dd>
- <dt>{t('Total distance','إجمالي المسافة')}</dt><dd dir="ltr">{Number(state.orders.filter(o=>o.riderId===inspected.r.id&&o.status==='delivered').reduce((sum,o)=>sum+(o.distanceKm??0),0).toFixed(2))} km</dd>
+ <dt>{t('Total distance','إجمالي المسافة')}</dt><dd dir="ltr">{Number(state.orders.filter(o=>o.riderId===inspected.r.id&&o.status==='delivered').reduce((sum,o)=>sum+(o.actualDistanceKm||o.distanceKm||0),0).toFixed(2))} km</dd>
  {financeVisible&&<>
   <dt>{t('Live earnings','أرباح المندوب (لايف)')}</dt><dd style={{color:'#15803d',fontWeight:800}}>{new Intl.NumberFormat(locale,{style:'currency',currency:'EGP'}).format(walletDetails(state,inspected.r.id).earningsMinor/100)}</dd>
   <dt>{t('Cash held','العهدة (النقد لدى المندوب)')}</dt><dd>{new Intl.NumberFormat(locale,{style:'currency',currency:'EGP'}).format(walletDetails(state,inspected.r.id).cashMinor/100)}</dd>

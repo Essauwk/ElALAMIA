@@ -110,6 +110,9 @@ function mapOrder(state:FlutterStore,order:Order,deps:FlutterBridgeDeps,includeC
   delivered_at:order.delivered??order.endedAt??null,
   expected_minutes:expectedMinutes,
   delay_minutes:delayMinutes,
+  planned_km:order.distanceKm??null,
+  actual_km:order.actualDistanceKm??0,
+  out_of_zone_delivery:Boolean(order.outOfZoneDelivery),
   fail_reason:order.endReason??null
  }
 }
@@ -148,6 +151,7 @@ export function buildCourierState(state:FlutterStore,riderId:string,deps:Flutter
  const todayKey=dayFmt.format(now)
  const deliveredToday=assigned.filter(o=>o.status==='delivered'&&o.delivered!==undefined&&dayFmt.format(o.delivered)===todayKey)
  const feesToday=deliveredToday.reduce((sum,o)=>sum+(o.finance?.rule.riderMinor??1500),0)/100
+ const kmToday=Number(deliveredToday.reduce((sum,o)=>sum+(o.actualDistanceKm||o.distanceKm||0),0).toFixed(2))
  const offerEvents=state.orders.flatMap(o=>o.events.filter(e=>e.riderId===riderId))
  const acceptedCount=offerEvents.filter(e=>e.kind==='accepted').length
  const isOnline=onShift(state,riderId)&&rider.connected===true&&rider.gpsEnabled!==false
@@ -189,6 +193,7 @@ export function buildCourierState(state:FlutterStore,riderId:string,deps:Flutter
   stats:{
    delivered_today:deliveredToday.length,
    fees_today:feesToday,
+   km_today:kmToday,
    acceptance_rate:offerEvents.length?Math.round((acceptedCount/offerEvents.length)*100):100
   },
   server_now:now
@@ -521,7 +526,16 @@ export async function handleFlutterRequest(req:IncomingMessage,res:ServerRespons
    const r=next.riders.find(x=>x.id===riderId)!
    const now=Date.now()
    const accuracy=typeof body.accuracy==='number'&&Number.isFinite(body.accuracy)?Math.min(200,Math.max(0,body.accuracy)):15
+   const prevLoc=r.location
    r.location={lat,lng,accuracy,heading:0,speed:0,timestamp:now,source:'gps'}
+   // Accumulate live actual km driven on active order (filter jitter <10m and teleport spikes >2000m)
+   const activeOrd=next.orders.find(o=>o.riderId===riderId&&(o.status==='assigned'||o.status==='picked_up'))
+   if(activeOrd&&prevLoc){
+    const step=distance(prevLoc,r.location)
+    if(step>=10&&step<=2000){
+     activeOrd.actualDistanceKm=Number(((activeOrd.actualDistanceKm??0)+step/1000).toFixed(2))
+    }
+   }
    r.heartbeat=now
    r.connected=true
    r.gpsEnabled=true

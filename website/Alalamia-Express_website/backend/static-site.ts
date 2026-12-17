@@ -184,6 +184,7 @@ code{background:#091020;border:1px solid #1e2f54;padding:2px 7px;border-radius:6
    <button class="tab" onclick="showTab('restaurants',this)">🍽️ المطاعم (<span id="cntRests">0</span>)</button>
    <button class="tab" onclick="showTab('orders',this)">📦 الطلبات (<span id="cntOrders">0</span>)</button>
    <button class="tab" onclick="showTab('zones',this)">🗺️ المناطق والعملاء</button>
+   <button class="tab" onclick="showTab('finance',this)">💰 القيود المالية</button>
   </div>
 
   <!-- TAB 1: OVERVIEW, GEOFENCE, BACKUP & RESET -->
@@ -276,16 +277,17 @@ code{background:#091020;border:1px solid #1e2f54;padding:2px 7px;border-radius:6
   <!-- TAB 4: RESTAURANTS -->
   <div id="tab-restaurants" class="tab-pane hidden">
    <section class="card">
-    <h2>🍽️ تحكم كامل في المطاعم (تعديل / باسورد / نسب التوصيل / حذف إجباري)</h2>
-    <div style="overflow-x:auto"><table><thead><tr><th>المطعم</th><th>المستخدم</th><th>كلمة المرور</th><th>كود الدخول</th><th>الهاتف</th><th>النسبة (شركة/مندوب)</th><th>تحكم</th></tr></thead><tbody id="restsTable"></tbody></table></div>
+    <h2>🍽️ تحكم كامل في المطاعم (تعديل / باسورد / نسب التوصيل / تسعير الكيلو / تجديد الكود / حذف)</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>المطعم</th><th>المستخدم</th><th>كلمة المرور</th><th>كود الدخول</th><th>الهاتف</th><th>النسبة (شركة/مندوب)</th><th>تسعير الكيلو</th><th>تحكم</th></tr></thead><tbody id="restsTable"></tbody></table></div>
    </section>
   </div>
 
   <!-- TAB 5: ORDERS -->
   <div id="tab-orders" class="tab-pane hidden">
    <section class="card">
-    <h2>📦 تحكم كامل في الطلبات (تغيير الحالة إجبارياً / حذف)</h2>
-    <div style="overflow-x:auto"><table><thead><tr><th>الطلب</th><th>المطعم</th><th>العميل</th><th>المسافة</th><th>الحالة</th><th>تغيير الحالة</th><th>حذف</th></tr></thead><tbody id="ordersTable"></tbody></table></div>
+    <h2>📦 تحكم كامل في الطلبات (تعيين مندوب / تأكيد كود / تسليم يسمّع مالياً فوراً / حذف)</h2>
+    <p class="muted">أي تغيير لحالة الطلب من هنا (مثل delivered) بيسمّع فوراً في أرباح وعهدة المندوب وحسابات المطعم والشركة كأن المندوب نفذه من التطبيق بالظبط.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>الطلب</th><th>المطعم</th><th>العميل</th><th>المندوب</th><th>المسافة (مخطط/فعلي)</th><th>التوصيل</th><th>الحالة (حقيقية)</th><th>تحكم</th></tr></thead><tbody id="ordersTable"></tbody></table></div>
    </section>
   </div>
 
@@ -298,6 +300,14 @@ code{background:#091020;border:1px solid #1e2f54;padding:2px 7px;border-radius:6
    <section class="card">
     <h2>🧾 قاعدة بيانات العملاء</h2>
     <div style="overflow-x:auto"><table><thead><tr><th>الاسم</th><th>الهاتف</th><th>العنوان</th><th>الطلبات</th><th>حذف</th></tr></thead><tbody id="customersTable"></tbody></table></div>
+   </section>
+  </div>
+
+  <!-- TAB 7: FINANCE JOURNAL -->
+  <div id="tab-finance" class="tab-pane hidden">
+   <section class="card">
+    <h2>💰 سجل القيود المالية المباشر (آخر 80 حركة)</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>الوقت</th><th>النوع</th><th>المرجع</th><th>المندوب</th><th>المطعم</th><th>التفاصيل</th></tr></thead><tbody id="journalTable"></tbody></table></div>
    </section>
   </div>
  </div>
@@ -389,8 +399,14 @@ async function loadAll(){
   '<td style="color:#4ade80;font-weight:800">'+r.earnings+' ج</td>'+
   '<td style="color:#fbbf24;font-weight:800">'+r.cashDue+' ج</td>'+
   '<td dir="ltr">'+r.totalKm+' km</td>'+
-  '<td><span class="badge '+(r.active?'badge-g':'badge-r')+'">'+(r.active?'نشط':'موقوف')+'</span></td>'+
-  '<td style="display:flex;gap:5px"><button class="btn btn-primary sm" onclick="editRider(\\''+esc(r.id)+'\\')">تعديل</button><button class="btn btn-red sm" onclick="delItem(\\'riders\\',\\''+esc(r.id)+'\\',\\''+esc(r.name)+'\\')">حذف</button></td></tr>').join('')
+  '<td><span class="badge '+(r.onShift?'badge-g':'badge-r')+'">'+(r.onShift?'أونلاين':'أوفلاين')+'</span></td>'+
+  '<td style="display:flex;gap:4px;flex-wrap:wrap">'+
+   '<button class="btn btn-primary sm" onclick="editRider(\\''+esc(r.id)+'\\')">تعديل</button>'+
+   (r.cashDue>0?'<button class="btn btn-green sm" onclick="settleRider(\\''+esc(r.id)+'\\','+r.cashDue+')">تصفير عهدة</button>':'')+
+   '<button class="btn btn-amber sm" onclick="adjustRider(\\''+esc(r.id)+'\\',\\''+esc(r.name)+'\\')">± مالياً</button>'+
+   '<button class="btn btn-ghost sm" onclick="toggleShift(\\''+esc(r.id)+'\\','+(!r.onShift)+')">'+(r.onShift?'إنهاء شيفت':'بدء شيفت')+'</button>'+
+   '<button class="btn btn-red sm" onclick="delItem(\\'riders\\',\\''+esc(r.id)+'\\',\\''+esc(r.name)+'\\')">حذف</button>'+
+  '</td></tr>').join('')
   :'<tr><td colspan="10" class="muted" style="text-align:center">لا يوجد مناديب</td></tr>';
 
  // Restaurants table
@@ -401,22 +417,39 @@ async function loadAll(){
   '<td dir="ltr"><code>'+esc(r.accessCode.slice(0,12))+'…</code></td>'+
   '<td dir="ltr">'+esc(r.phone||'—')+'</td>'+
   '<td><span class="badge">'+(r.companySharePercent??30)+'% / '+(r.riderSharePercent??70)+'%</span></td>'+
-  '<td style="display:flex;gap:5px"><button class="btn btn-primary sm" onclick="editRest(\\''+esc(r.id)+'\\')">تعديل</button><button class="btn btn-red sm" onclick="delItem(\\'restaurants\\',\\''+esc(r.id)+'\\',\\''+esc(r.name)+'\\')">حذف</button></td></tr>').join('')
-  :'<tr><td colspan="7" class="muted" style="text-align:center">لا يوجد مطاعم</td></tr>';
+  '<td class="muted">'+(r.baseIncludedKm??0)+'كم · +'+(r.extraKmFee??0)+'ج / برا '+(r.outOfZoneKmFee??0)+'ج</td>'+
+  '<td style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn btn-primary sm" onclick="editRest(\\''+esc(r.id)+'\\')">تعديل</button><button class="btn btn-ghost sm" onclick="rotateCode(\\''+esc(r.id)+'\\')">تجديد كود</button><button class="btn btn-red sm" onclick="delItem(\\'restaurants\\',\\''+esc(r.id)+'\\',\\''+esc(r.name)+'\\')">حذف</button></td></tr>').join('')
+  :'<tr><td colspan="8" class="muted" style="text-align:center">لا يوجد مطاعم</td></tr>';
 
  // Orders table
  const restName=id=>(d.restaurants.find(x=>x.id===id)?.name||id);
  document.getElementById('ordersTable').innerHTML=d.orders.length?d.orders.map(o=>'<tr>'+
-  '<td dir="ltr"><code>'+esc(o.id.slice(0,15))+'</code></td>'+
+  '<td dir="ltr"><code>'+esc(o.id.slice(0,14))+'</code><br><span class="muted">كود: '+esc(o.pickupCode||'—')+(o.pickupVerifiedAt?' ✓':'')+'</span></td>'+
   '<td>'+esc(restName(o.restaurantId))+'</td>'+
   '<td>'+esc(o.details?.customerName||'—')+'</td>'+
-  '<td dir="ltr">'+(o.distanceKm!==undefined?o.distanceKm+' km':'—')+'</td>'+
-  '<td><span class="badge">'+esc(o.status)+'</span></td>'+
+  '<td><select style="width:auto;padding:4px 7px;font-size:.78rem" onchange="assignOrderRider(\\''+esc(o.id)+'\\',this.value)"><option value="">— بدون —</option>'+
+   d.riders.map(r=>'<option value="'+esc(r.id)+'" '+(o.riderId===r.id?'selected':'')+'>'+esc(r.name)+'</option>').join('')+
+  '</select></td>'+
+  '<td dir="ltr"><strong>'+(o.distanceKm!==undefined?o.distanceKm+' km':'—')+'</strong> / '+(o.actualDistanceKm??0)+' km'+(o.outOfZoneDelivery?'<br><span class="badge badge-r">برا الزون</span>':'')+'</td>'+
+  '<td>'+(o.finance?((o.finance.rule.feeMinor/100).toFixed(0)+' ج'):'—')+'</td>'+
   '<td><select style="width:auto;padding:5px 8px;font-size:.8rem" onchange="setOrderStatus(\\''+esc(o.id)+'\\',this.value)">'+
    ['queued','assigned','picked_up','delivered','cancelled','failed'].map(st=>'<option value="'+st+'" '+(o.status===st?'selected':'')+'>'+st+'</option>').join('')+
   '</select></td>'+
-  '<td><button class="btn btn-red sm" onclick="delItem(\\'orders\\',\\''+esc(o.id)+'\\',\\''+esc(o.id)+'\\')">حذف</button></td></tr>').join('')
-  :'<tr><td colspan="7" class="muted" style="text-align:center">لا توجد طلبات</td></tr>';
+  '<td style="display:flex;gap:4px;flex-wrap:wrap">'+
+   (!o.pickupVerifiedAt&&o.status==='assigned'?'<button class="btn btn-green sm" onclick="verifyOrderPickup(\\''+esc(o.id)+'\\')">تأكيد كود</button>':'')+
+   '<button class="btn btn-red sm" onclick="delItem(\\'orders\\',\\''+esc(o.id)+'\\',\\''+esc(o.id)+'\\')">حذف</button>'+
+  '</td></tr>').join('')
+  :'<tr><td colspan="8" class="muted" style="text-align:center">لا توجد طلبات</td></tr>';
+
+ // Finance journal table
+ document.getElementById('journalTable').innerHTML=(d.journal&&d.journal.length)?d.journal.map(j=>'<tr>'+
+  '<td class="muted">'+new Date(j.at).toLocaleString('ar-EG')+'</td>'+
+  '<td><span class="badge">'+esc(j.kind)+'</span></td>'+
+  '<td dir="ltr"><code>'+esc((j.reference||'').slice(0,16))+'</code></td>'+
+  '<td>'+esc(j.riderId||'—')+'</td>'+
+  '<td>'+esc(j.restaurantId?restName(j.restaurantId):'—')+'</td>'+
+  '<td dir="ltr" class="muted">'+j.lines.map(l=>l.account+': '+(l.minor/100)).join(' | ')+'</td></tr>').join('')
+  :'<tr><td colspan="6" class="muted" style="text-align:center">لا توجد قيود مالية بعد</td></tr>';
 
  // Zones & Customers
  document.getElementById('zonesTable').innerHTML=d.zones.length?d.zones.map(z=>'<tr>'+
@@ -464,7 +497,32 @@ async function delItem(kind,id,label){
  try{await req(kind+'/'+encodeURIComponent(id),{method:'DELETE'});showMsg('تم الحذف الإجباري لـ «'+label+'» ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
 }
 async function setOrderStatus(id,status){
- try{await req('orders/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({status})});showMsg('تم تحديث حالة الطلب إلى '+status+' ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+ try{await req('orders/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({status})});showMsg('تم تحديث حالة الطلب إلى '+status+' وتسميعها في الحسابات ✓',true);await loadAll();}catch(err){showMsg(err.message,false);await loadAll();}
+}
+async function assignOrderRider(id,riderId){
+ if(!riderId)return;
+ try{await req('orders/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({riderId})});showMsg('تم تعيين المندوب للطلب ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function verifyOrderPickup(id){
+ try{await req('orders/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({pickupVerified:true})});showMsg('تم تأكيد كود الاستلام للطلب ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function settleRider(id,due){
+ if(!confirm('تأكيد تصفير عهدة المندوب بالكامل ('+due+' ج)؟'))return;
+ try{await req('riders/'+encodeURIComponent(id)+'/settle',{method:'POST',body:'{}'});showMsg('تم تصفير العهدة وتسجيلها مالياً ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function adjustRider(id,name){
+ const kind=confirm('اضغط OK لإضافة مكافأة (Bonus) لـ '+name+'، أو Cancel لتسجيل خصم (Deduction)')?'rider-bonus':'rider-deduction';
+ const amt=prompt((kind==='rider-bonus'?'مبلغ المكافأة':'مبلغ الخصم')+' بالجنيه:');
+ if(!amt||isNaN(Number(amt))||Number(amt)<=0)return;
+ const reason=prompt('السبب:')||'تعديل من لوحة المطور';
+ try{await req('riders/'+encodeURIComponent(id)+'/adjust',{method:'POST',body:JSON.stringify({kind,amount:Number(amt),reason})});showMsg('تم تسجيل التعديل المالي بنجاح ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function toggleShift(id,start){
+ try{await req('riders/'+encodeURIComponent(id)+'/shift',{method:'POST',body:JSON.stringify({action:start?'start':'end'})});showMsg(start?'تم بدء شيفت المندوب ✓':'تم إنهاء شيفت المندوب ✓',true);await loadAll();}catch(err){showMsg(err.message,false);}
+}
+async function rotateCode(id){
+ if(!confirm('تجديد رمز الدخول للمطعم؟ (الرمز القديم سيتوقف)'))return;
+ try{const r=await req('restaurants/'+encodeURIComponent(id)+'/rotate-code',{method:'POST',body:'{}'});showMsg('تم تجديد الكود: '+r.code,true);await loadAll();}catch(err){showMsg(err.message,false);}
 }
 
 function editRider(id){
@@ -505,6 +563,9 @@ function editRest(id){
   '<label>الهاتف<input id="es_phone" dir="ltr" value="'+esc(r.phone||'')+'"></label>'+
   '<label>نسبة الشركة من التوصيل (%)<input id="es_co" type="number" min="0" max="100" value="'+(r.companySharePercent??30)+'"></label>'+
   '<label>نسبة المندوب من التوصيل (%)<input id="es_ri" type="number" min="0" max="100" value="'+(r.riderSharePercent??70)+'"></label>'+
+  '<label>الكيلومترات الأساسية المشمولة<input id="es_bkm" type="number" min="0" step="0.5" value="'+(r.baseIncludedKm??3)+'"></label>'+
+  '<label>سعر كل كيلو زيادة داخل الزون (ج)<input id="es_ekm" type="number" min="0" step="0.5" value="'+(r.extraKmFee??0)+'"></label>'+
+  '<label>سعر كل كيلو خارج الزون (ج)<input id="es_okm" type="number" min="0" step="0.5" value="'+(r.outOfZoneKmFee??0)+'"></label>'+
   '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn btn-primary" type="submit">حفظ التعديلات</button><button class="btn btn-ghost" type="button" onclick="closeModal()">إلغاء</button></div>';
  f.onsubmit=async e=>{
   e.preventDefault();
@@ -515,7 +576,10 @@ function editRest(id){
     password:document.getElementById('es_pass').value,
     phone:document.getElementById('es_phone').value,
     companySharePercent:Number(document.getElementById('es_co').value),
-    riderSharePercent:Number(document.getElementById('es_ri').value)
+    riderSharePercent:Number(document.getElementById('es_ri').value),
+    baseIncludedKm:Number(document.getElementById('es_bkm').value),
+    extraKmFee:Number(document.getElementById('es_ekm').value),
+    outOfZoneKmFee:Number(document.getElementById('es_okm').value)
    })});
    closeModal();showMsg('تم تحديث بيانات المطعم ونسب التوصيل ✓',true);await loadAll();
   }catch(err){showMsg(err.message,false);}
